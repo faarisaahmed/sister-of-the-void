@@ -1,0 +1,11 @@
+# Sister of the Void - skin
+#
+# Only matters if you also installed the VoidSister skin (and Stitchwork).
+#
+#   false   Hornet wears the void skin all the time.
+#   true    Hornet wears it only while the Sister of the Void crest is equipped,
+#           and goes back to her usual look when you swap crests at a bench.
+#
+# Save the file and start the game again for a change to take effect.
+
+SkinOnlyWithCrest = false

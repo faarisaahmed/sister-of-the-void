@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.2.0")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.2.1")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -23,7 +23,6 @@ namespace SisterOfTheVoid
 
         internal static ManualLogSource Log;
         internal static ConfigEntry<bool> UnlockAllSlots;
-        internal static ConfigEntry<bool> BindSkinToCrest;
         internal static ConfigEntry<string> SkinPackId;
 
         internal static ConfigEntry<float> FedDamage;
@@ -76,15 +75,10 @@ namespace SisterOfTheVoid
                 "five (both red, the centre silk skill, and one each of blue and yellow) and " +
                 "leave the other four locked, the way vanilla crests grow.");
 
-            BindSkinToCrest = Config.Bind(
-                "Skin", "BindSkinToCrest", true,
-                "Show the Void Hornet skin only while this crest is equipped. Turn this off " +
-                "to leave the skin however Stitchwork already has it set.");
-
             SkinPackId = Config.Bind(
                 "Skin", "SkinPackId", "faaris/VoidSister",
                 "Which Stitchwork pack the crest drives, as 'author/name' from the pack's " +
-                "pack.json. Only used when BindSkinToCrest is on.");
+                "pack.json. Whether the skin follows the crest is set in skin.txt, beside the plugin.");
 
             FedHits = Config.Bind(
                 "Bind", "FedHits", 6,
@@ -485,19 +479,20 @@ namespace SisterOfTheVoid
                 if (VoidCrest.Instance == null)
                     VoidCrest.Register(CrestList.Current);
 
-                if (!_skinBound && BindSkinToCrest.Value
-                    && Chainloader.PluginInfos.ContainsKey(StitchworkGuid))
+                if (!_skinBound && Chainloader.PluginInfos.ContainsKey(StitchworkGuid))
                 {
-                    if (SkinGate.Apply(SkinPackId.Value))
+                    bool withCrest = SkinChoice.OnlyWithCrest(Info.Location);
+                    if (withCrest ? SkinGate.Apply(SkinPackId.Value) : SkinGate.Release(SkinPackId.Value))
                     {
                         _skinBound = true;
                     }
                     else if (++_skinAttempts >= SkinAttemptLimit)
                     {
                         _skinBound = true;   // stop trying, but say why
-                        Log.LogWarning(
-                            $"Stitchwork has no pack '{SkinPackId.Value}', so the skin is not bound to the crest. " +
-                            $"Packs it did find: [{SkinGate.KnownPacks()}]. Set SkinPackId in the config to one of those.");
+                        if (withCrest)
+                            Log.LogWarning(
+                                $"Stitchwork has no pack '{SkinPackId.Value}', so the skin is not bound to the crest. " +
+                                $"Packs it did find: [{SkinGate.KnownPacks()}]. Set SkinPackId in the config to one of those.");
                     }
                 }
 

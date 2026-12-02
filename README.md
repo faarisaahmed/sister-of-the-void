@@ -15,14 +15,21 @@ skin modelled on Lost Lace.
 
 ## Installing
 
-Needs [BepInEx 5](https://github.com/BepInEx/BepInEx) and, for the skin,
-Stitchwork. Download the zip from the Releases page and extract it into the
-game folder (the one holding `Hollow Knight Silksong.exe`). It adds:
+Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The Releases page has
+two downloads; extract either into the game folder (the one holding
+`Hollow Knight Silksong.exe`).
 
-```
-BepInEx/plugins/SisterOfTheVoid/     the plugin and its art
-Packs/VoidSister/                    the skin, a Stitchwork pack
-```
+| download | adds | needs |
+| --- | --- | --- |
+| `SisterOfTheVoid-x.y.z.zip` | `BepInEx/plugins/SisterOfTheVoid/` — the crest: the plugin and its art | BepInEx |
+| `VoidSister-skin-x.y.z.zip` | `Packs/VoidSister/` — the skin, a Stitchwork pack | Stitchwork |
+
+They work apart. The crest alone leaves Hornet in red; the skin alone is an
+ordinary Stitchwork pack. With both, she wears the skin all the time. To have it
+only while the crest is equipped, open
+`BepInEx/plugins/SisterOfTheVoid/skin.txt` in any text editor, change the last
+line to `SkinOnlyWithCrest = true`, and start the game again. (Updating the mod
+replaces that file, so set it again afterwards.)
 
 The crest is owned from the moment a save loads; equip it at a bench.
 
@@ -293,7 +300,7 @@ Needs the .NET SDK. `Directory.Build.props` points at the game; override it with
 ```sh
 python3 tools/make_crest_art.py          # regenerate assets/ (needs pillow, numpy, scipy)
 python3 tools/make_hud_frame.py          # the HUD frame (reads the game's HUD atlas)
-python3 tools/make_sister_skin.py        # the skin pack, into <game>/Packs/VoidSister
+python3 tools/make_sister_skin.py        # the skin pack, into <game>/Packs/VoidSister (a built copy is in skin/)
 python3 tools/make_void_fx.py "<.../Hollow Knight_Data>"   # the tendril sheets (needs UnityPy and Hollow Knight)
 dotnet build SisterOfTheVoid -c Release  # builds and copies into BepInEx/plugins/
 ```
@@ -319,8 +326,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / ChargeReach`, `ChargeWidth` | `9`, `1.6` | The charged attack's long stretch. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`). |
-| `Skin / BindSkinToCrest` | `true` | Gate the skin on the crest. Set `false` to leave Stitchwork's pack conditions alone. |
-| `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack the crest drives, as `author/name` from its `pack.json`. |
+| `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack `skin.txt` applies to, as `author/name` from its `pack.json`. |
 
 Turning `UnlockAllSlots` off after a save has already unlocked the sockets will not
 re-lock them — unlock state lives in the save, and the mod only ever adds to it.

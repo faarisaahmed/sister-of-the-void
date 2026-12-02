@@ -84,6 +84,10 @@
     </ItemGroup>
     <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll"
           DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/" />
+    <!-- the player's own choice: never overwrite one that is already there -->
+    <Copy SourceFiles="$(MSBuildProjectDirectory)/skin.txt"
+          DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/"
+          Condition="!Exists('$(GamePath)/BepInEx/plugins/SisterOfTheVoid/skin.txt')" />
     <Copy SourceFiles="@(CrestArt)"
           DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/assets/" />
     <Copy SourceFiles="@(HudArt)"
