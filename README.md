@@ -1,0 +1,332 @@
+# Sister of the Void
+
+A Hollow Knight: Silksong mod that adds one crest, **Sister of the Void**: a
+crest for the black-threaded world of Act 3. Hornet's needle throws void
+tendrils instead of the white slash, her bind drinks the void out of
+black-threaded enemies' attacks, and while the crest is on she wears a void
+skin modelled on Lost Lace.
+
+![Sister of the Void](screenshots/Sister%20of%20the%20Void%20-%20showcase.png)
+
+| | |
+| --- | --- |
+| ![side slash](screenshots/Citadel%20-%20side%20slash.png) | ![pogo](screenshots/Abyss%20-%20pogo.png) |
+| ![up slash](screenshots/Cradle%20-%20up%20slash.png) | ![bind](screenshots/Citadel%20-%20bind.png) |
+
+## Installing
+
+Needs [BepInEx 5](https://github.com/BepInEx/BepInEx) and, for the skin,
+Stitchwork. Download the zip from the Releases page and extract it into the
+game folder (the one holding `Hollow Knight Silksong.exe`). It adds:
+
+```
+BepInEx/plugins/SisterOfTheVoid/     the plugin and its art
+Packs/VoidSister/                    the skin, a Stitchwork pack
+```
+
+The crest is owned from the moment a save loads; equip it at a bench.
+
+The art is derived from Team Cherry's own sprites (the tendrils are the Pure
+Vessel's, out of Hollow Knight). This is a free fan mod, not affiliated with
+Team Cherry.
+
+## The crest
+
+Nine sockets: the silk skill in the eye at the centre, red at crown and tail (the
+up and down attack bindings), three blue down the left flank and three yellow down
+the right. Each is nested in a part of the creature rather than spaced on a ring.
+
+```
+                 ( R )          crown, between the horns
+
+     (B)                 (Y)    shoulder coils
+
+   (B)     ( skill )      (Y)   mantle crooks / the eye
+
+     (B)                 (Y)    hip coils
+
+                 ( R )          tail
+```
+
+It plays like the Hunter crest — the clone it is built from carries the vanilla
+needle, attack timings and abilities across unchanged.
+
+## How it works
+
+**The crest** is a runtime clone of the `Hunter` ToolCrest asset, appended to the
+game's Master Crest List. Nothing about the inventory UI needs patching:
+`InventoryToolCrestList.SetupCrests` instantiates one entry per crest in that list
+and `InventoryToolCrest.Setup` instantiates one socket per `SlotInfo`, so a new
+crest with a new socket count shows up and is selectable on its own. Cloning rather
+than building a `ToolCrest` from nothing means it inherits a working
+`HeroControllerConfig` and every other field the mod does not care about.
+
+Only a crest at the bottom of an upgrade chain is ever cloned — `Instantiate` runs
+`OnEnable`→`OnValidate`, which would otherwise register the clone as the *upgrade*
+of whatever the source crest upgraded from, and make that predecessor hide itself.
+
+**The art** is generated, not drawn: `tools/make_crest_art.py` renders the three
+sprites a crest needs. Vanilla crest art (measured off `atlases_assets_assets`) is
+authored at 100 pixels per world unit with a centred pivot, in pure white
+`#FFFFFF` outline over flat grey `#848484` interior detail, with the interior of
+each shape left transparent — so the generator draws to the same spec and the
+sockets land exactly on the `SlotInfo` coordinates the plugin registers.
+
+The design is a void mask. A mandorla eye holds the silk skill socket, ringed at
+its heart and fanged above and below; a crown of horns rises off it under a second
+smaller eye; coiled tendrils swirl at the shoulders and hips; broad mantles sweep
+down each flank; barbed prongs drop from the chin. Interior spaces carry silk
+webbing — radial threads with sagging spiral threads strung between them, clipped
+to the inside of the shapes.
+
+Everything is drawn from one primitive: a `barb`, a spike that tapers to nothing
+as it curves. `frond` sweeps barbs along a spine, `swirl` runs a spine down a
+logarithmic spiral, and `mandorla` closes two arcs into a point at each end. A
+ribbon starts with a flat end cap, so any form that floats free rather than
+growing out of another one tapers at *both* ends — otherwise its root reads as an
+edge that simply stops.
+
+The design is drawn large and scaled down at the end, which keeps every
+proportion while landing on vanilla's size: the shipped sprite is 605 px against
+Witch's 613. Stroke weights are quoted as they should look in the *shipped*
+sprite and divided back out by `FINAL_SCALE`, so resizing the design never
+changes the line weight. Sockets scale by a slightly larger `SLOT_SCALE`, since
+the tool icons are a fixed size on screen and shrinking the crest would
+otherwise crowd them.
+
+Three things keep it from reading as a diagram rather than an emblem:
+
+- **Sockets are nested in pockets, not spaced on a ring.** Each one sits in a
+  part of the creature — the crown, a shoulder coil, the crook of a mantle, a hip
+  coil, the tail — so their distances from centre are deliberately uneven. Vanilla
+  draws no ring around a socket either: on the Reaper crest the tool icons simply
+  sit in open space.
+- **Barbs point away from the pockets.** `frond` takes an `away` point and picks
+  each barb's edge from it, so a coil's barbs are thrown outward however the
+  spiral happens to wind, instead of growing into the socket it wraps.
+- **The centre is dense.** Vanilla crests fill their middles with ornament and
+  radiate from there.
+- **Grey is veining, not an outline echo.** Tracing the outline in grey just
+  reads as the shape being filled in. Instead every spine is recorded as it is
+  drawn and restruck as a thin centre line, with the silk threads crossing it —
+  which is how the Hunter crest carries grey through its wings.
+
+Because the sockets live in negative space, their exact spots depend on the
+artwork. `solve_slots` searches the finished render for the roomiest point of
+each pocket and uses that, so the art can be retuned without hand-chasing nine
+coordinates; only the right half is searched and the result mirrored, keeping the
+layout symmetric.
+
+Two things are then checked every run, because neither is visible by eye. The
+distance from each socket to the nearest ink, since a barb can grow into a
+pocket — the in-game tool icons are about 0.38 world units in radius. And the
+sprite XOR-ed against its own mirror: flipping a spiral needs both its start
+angle and its winding reversed, and getting only one still looks like a plausible
+coil. Both are reported; `STRICT=1` makes them fail the run.
+`assets/crest_meta.json` records the solved coordinates, and `VoidCrest.Layout`
+has to agree with it.
+
+## The rules
+
+It is a crest for fighting the void, and every rule leans that way.
+
+**Void does not burn her.** A black-threaded enemy's hits normally cost two
+masks whatever they were before. With the crest on they cost what they would
+have un-threaded.
+
+**Drinking the void.** Her bind heals the usual three masks but takes a
+quarter longer. While it lasts, any black-threaded enemy's void attack that is
+out near her - or comes out - is taken apart: it breaks up into motes, which
+rise, gather, and run to the silk spool in the HUD. The spool fills as they
+arrive, half a spool in all, once per bind. (Lost Lace and the Abyss's own
+tendrils are not black-thread attacks and are not affected.)
+
+**Void-fed.** A finished bind charges her: six needle hits or ten seconds,
+whichever runs out first. Fed, she swings 12% faster, reaches 10% further, and
+hits harder. In the HUD the coils round the spool turn black, a little void
+shows behind each full mask and motes drift up past them, fading as the charge
+runs down.
+
+**A needle turned on the void.** Needle damage, as a multiplier:
+
+| target | plain | void-fed |
+| --- | --- | --- |
+| black-threaded enemy | 1.0 | 1.25 |
+| ordinary enemy, not threaded | 0.9 | 1.1 |
+| bosses and anything the thread cannot take | 1.0 | 1.1 |
+
+Measured in-game: bind 1.27s at vanilla speed, 1.58s with the crest; a
+21-damage needle did 26 to a target on each of six fed hits and then stopped;
+fed reach 3.63 -> 3.99; the charge also lapsed by itself after ten seconds.
+The absorb has only been run with a simulated attack (`absorb` below), not yet
+against a real black-threaded enemy.
+
+Every number is a config key under `Bind`, and every patch is a no-op unless
+the crest is equipped.
+
+## The HUD
+
+Each vanilla crest has its own frame round the silk spool, chosen by
+`BindOrbHudFrame` from a fixed list of crests; one it does not know gets the
+plain frame. While this crest is on, the plain frame is kept from drawing and
+the crest's own is drawn exactly over it: thorned void coils clutching the
+spool (`tools/make_hud_frame.py`, built on the game's own spool and spike so
+it lines up pixel for pixel). The bind light, silk and masks are the game's.
+
+### How it attaches
+
+- `HeroController.TakeDamage` - prefix: `DamagePropertyFlags.Void` is taken
+  off the hit. The game sets that flag on every attack of a black-threaded
+  enemy and turns any hit carrying it into a flat two masks.
+- `BlackThreadState` - each threaded enemy holds its void attack as an object
+  it switches on (`DoAttack`) and will switch off on request (`CancelAttack`).
+  While she binds, those in range are cancelled and paid out as silk.
+- The `Bind` state machine's `Bind Time Limit` - the deadline it stores on
+  entering the charge - is pushed back in proportion each time a fresh one
+  appears. The bind has no other clock.
+- `HealthManager.TakeDamage` - prefix: the damage table, and the spending of fed hits. *Not*
+  `ApplyDamageScaling`, the obvious place: it is three lines, the runtime
+  inlines it, and a patch on it silently never runs.
+- `HeroController.BindCompleted` - postfix: the void spattering off her, and the charge.
+- `NailAttackBase.OnSlashStarting` / `HeroController.DidAttack` - postfix: fed reach and swing speed.
+- The silk she winds round herself to bind (`Bind Effects/Bind Silk`) is tinted
+  void-black while the crest is on.
+
+**Harmony patching runs late, not in `Awake`.** Installing a detour JITs the
+target method, which runs its declaring type's static constructor; doing that
+during `Chainloader` is what bricked the game's localisation once already. The
+patches go in on the first tick where `HeroController.instance` exists.
+
+## The swing
+
+Attacking with the crest throws void tendrils instead of the needle's white
+slash. The art is Hollow Knight's own: the Pure Vessel's last-phase tendril
+animation (`tendril0000`-`0007` in the `HK Prime Cln` collection), eight frames
+of one thick black whip, blunt at the root and tapering to a motion-blurred tip.
+`tools/make_void_fx.py` lifts those frames out of your copy of Hollow Knight
+and packs two sheets into `assets/fx/`:
+
+- `tendril.png` - the eight whip frames as Team Cherry drew them, laid on one
+  canvas so the root stays put from frame to frame.
+- `spine.png` - the same ink unbent into straight, pointed spines, for thrusts.
+
+The sheets are built from the game's art, so they are not redistributable;
+anyone else needs their own Hollow Knight to run the tool.
+
+**Nothing about the attacks' timing or damage changes.** The vanilla slash
+object still runs its animation, because that animation's events are what
+switch the hitbox on and off; it is only kept from drawing
+(`VoidSlashCloak`). The tendrils are aimed and sized off that same hitbox
+polygon, so every attack works without a table of them, and what is drawn is
+what can hit.
+
+Each attack has its own motion, in `VoidFx.cs`:
+
+| attack | what is thrown |
+| --- | --- |
+| side slash | a whip cracked down through the needle's arc with a lighter one chasing it; the alternate slash comes back up |
+| up slash | whips crossing over her head |
+| down attack | the crest's own - see below |
+| dash attack | a barbed lance: a heavy spine ahead of the needle, whips swept back off it in pairs |
+| charged slash | the long stretch: spines driven straight ahead to about 9 units, whips closing onto the line; the hitbox is reshaped to match, longer and much narrower than the Hunter's (`ChargeReach`, `ChargeWidth`) |
+
+Tendrils start at Hornet's needle hand, not her centre - rooted at her centre
+they came out of her forehead, since that is what leans into a swing. Which
+frames play, how wide the arc is and how long each whip is are all drawn
+fresh per swing, so two swings never match.
+
+Droplets of void (`VoidParticles.cs`) are flung off every swing, spatter out of
+whatever it hits, and drift up off Hornet while she is in the Void.
+
+### The down attack
+
+Every crest pogos differently, and this one has its own (`VoidMoveset.cs`):
+Hornet holds her place and throws a ragged fan of six whips over a third of a
+circle on the side she is facing, from straight beneath her round to level in
+front. The reach is short - 2.7 units against the Hunter's 3.6 side slash.
+
+It carries her: a small push the way she faces when it is thrown
+(`PogoDrift`), and again on every bounce (`PogoBounceDrift`), so it cannot be
+spammed on one spot.
+
+The game picks a moveset by matching the crest's `HeroControllerConfig` against
+a list of config groups on the hero. The crest gets a config of its own (the
+Hunter's, with the down attack switched from a dive to a slash) and a group of
+its own (the Hunter's slashes plus a new down slash). The down slash object is
+cloned from the Wanderer's - the one vanilla down attack that is a plain slash
+- with its hitbox redrawn as the fan, and Hornet's pose for it borrowed from
+the same crest through a two-clip animation library.
+
+## Testing aids
+
+`tools/savetool.py` reads and writes Silksong saves (BinaryFormatter envelope
+around base64 of AES-ECB). `tools/give_all.py` maxes a save out and queues Act 3:
+
+```sh
+python3 tools/give_all.py "<save dir>/user2.dat"
+```
+
+It sets every ability, maxes each upgrade to the cap the game's own achievement
+targets imply, unlocks all 66 tools and the nine ordinary crests, every map, and
+all 10 bellway stations and 6 ventrica tubes.
+
+Act 3 is not a flag you can set by hand — `GameManager.StartAct3()` rewrites
+around sixty pieces of world state. But it runs itself on the next load when
+`PlayerData.IsAct3IntroQueued` is true, and that is derived:
+`blackThreadWorld && !act3_wokeUp`. Setting those two lets the game do its own
+transition, including the opening scene. It also force-equips a Hunter crest and
+strips equipped tools, so the void crest needs re-equipping afterwards.
+
+## Building
+
+Needs the .NET SDK. `Directory.Build.props` points at the game; override it with a
+`LocalPaths.props` next to it rather than editing it in place:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <GamePath>C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong</GamePath>
+  </PropertyGroup>
+</Project>
+```
+
+```sh
+python3 tools/make_crest_art.py          # regenerate assets/ (needs pillow, numpy, scipy)
+python3 tools/make_hud_frame.py          # the HUD frame (reads the game's HUD atlas)
+python3 tools/make_sister_skin.py        # the skin pack, into <game>/Packs/VoidSister
+python3 tools/make_void_fx.py "<.../Hollow Knight_Data>"   # the tendril sheets (needs UnityPy and Hollow Knight)
+dotnet build SisterOfTheVoid -c Release  # builds and copies into BepInEx/plugins/
+```
+
+The build copies `SisterOfTheVoid.dll` and `assets/*.png` into
+`BepInEx/plugins/SisterOfTheVoid/`. The plugin reads the PNGs from disk at runtime,
+so editing the art only needs the generator re-run, not a rebuild.
+
+## Configuration
+
+`BepInEx/config/com.faaris.sisterofthevoid.cfg`, written on first run.
+
+| key | default | meaning |
+| --- | --- | --- |
+| `Crest / UnlockAllSlots` | `true` | Start with all nine sockets usable. Set `false` to start with five — both red, the centre skill, and one each of blue and yellow — and leave the four corner sockets locked, the way vanilla crests grow. |
+| `Swing / TendrilSwing` | `true` | Tendrils in place of the vanilla slash effects. |
+| `Swing / VoidPlunge` | `true` | The crest's own down attack. Off keeps the Hunter's dive. Applies on next launch. |
+| `Swing / PogoDrift`, `PogoBounceDrift` | `5`, `7` | How hard the down attack pushes Hornet forward when thrown and when it bounces. |
+| `Swing / TendrilThickness`, `TendrilFps`, `TendrilReach`, `TendrilRootHeight` | | Look of the tendrils. |
+| `Swing / VoidDroplets` | `true` | The void droplets. |
+| `Bind / BindSlow`, `DrinkSilk`, `DrinkRange`, `VoidWard` | `0.25`, `0.5`, `14`, `true` | How much longer the bind takes; silk for a void attack drunk mid-bind, as a share of the spool; how near the attack must be; whether void hits lose their two-mask rule. |
+| `Bind / FedHits`, `FedTime`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `6`, `10`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: hits, seconds, bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. |
+| `Swing / ChargeReach`, `ChargeWidth` | `9`, `1.6` | The charged attack's long stretch. |
+| `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
+| `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`). |
+| `Skin / BindSkinToCrest` | `true` | Gate the skin on the crest. Set `false` to leave Stitchwork's pack conditions alone. |
+| `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack the crest drives, as `author/name` from its `pack.json`. |
+
+Turning `UnlockAllSlots` off after a save has already unlocked the sockets will not
+re-lock them — unlock state lives in the save, and the mod only ever adds to it.
+
+## Known limits
+
+- The crest counts toward the `ALL_CRESTS` achievement's denominator. Since it is
+  always unlocked it contributes to both sides, so it cannot block the achievement.
+- The skin generator borrows the atlas reader of a sibling project (`../void-skin/tools`), which is not in this repository.

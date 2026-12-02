@@ -1,0 +1,5 @@
+pivotX=185.00
+pivotY=94.00
+ppu=64
+discX=131.10
+discY=106.39

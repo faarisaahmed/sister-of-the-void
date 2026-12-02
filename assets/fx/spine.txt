@@ -1,0 +1,8 @@
+frames=4
+cols=4
+cellW=486
+cellH=305
+pivotX=21.36
+pivotY=117.92
+ppu=64
+reach=6.979

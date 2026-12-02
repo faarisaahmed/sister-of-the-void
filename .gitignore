@@ -1,0 +1,12 @@
+bin/
+obj/
+LocalPaths.props
+.DS_Store
+__pycache__/
+dist/
+atlases/
+assets/slashes/
+assets/tendrils/
+.save-backup-*/
+screenshots/first-void-skin-set/
+screenshots/old-red-hornet/

@@ -1,0 +1,35 @@
+<Project>
+
+  <!--
+    Where the game lives. The project references the game's assemblies and copies
+    its output into BepInEx, so this is the one thing a new machine has to change.
+
+    Rather than edit this file, create a LocalPaths.props next to it - it's
+    gitignored and wins over the default below:
+
+      <Project>
+        <PropertyGroup>
+          <GamePath>C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong</GamePath>
+        </PropertyGroup>
+      </Project>
+  -->
+  <PropertyGroup>
+    <GamePath>C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong</GamePath>
+  </PropertyGroup>
+
+  <Import Project="LocalPaths.props" Condition="Exists('LocalPaths.props')" />
+
+  <PropertyGroup>
+    <ManagedPath>$(GamePath)/Hollow Knight Silksong_Data/Managed</ManagedPath>
+  </PropertyGroup>
+
+  <PropertyGroup>
+    <Version>0.2.0</Version>
+    <Authors>Faaris</Authors>
+    <Product>Sister of the Void</Product>
+    <Description>An expansion for Hollow Knight: Silksong. Adds the Sister of the Void crest, a void crest for Act 3, with its own tendril moveset, bind, HUD frame and skin.</Description>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+  </PropertyGroup>
+
+</Project>

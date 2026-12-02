@@ -1,0 +1,95 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <AssemblyName>SisterOfTheVoid</AssemblyName>
+    <RootNamespace>SisterOfTheVoid</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Reference Include="BepInEx">
+      <HintPath>$(GamePath)/BepInEx/core/BepInEx.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="0Harmony">
+      <HintPath>$(GamePath)/BepInEx/core/0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Game / Unity assemblies -->
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(ManagedPath)/Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(ManagedPath)/UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(ManagedPath)/UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- PolygonCollider2D: the tendrils are aimed off the slash hitbox -->
+    <Reference Include="UnityEngine.Physics2DModule">
+      <HintPath>$(ManagedPath)/UnityEngine.Physics2DModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.AudioModule">
+      <HintPath>$(ManagedPath)/UnityEngine.AudioModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.ParticleSystemModule">
+      <HintPath>$(ManagedPath)/UnityEngine.ParticleSystemModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- Texture2D.LoadImage, for reading the crest PNGs off disk -->
+    <Reference Include="UnityEngine.ImageConversionModule">
+      <HintPath>$(ManagedPath)/UnityEngine.ImageConversionModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- The health masks are found through their PlayMaker FSM, and tinted
+         through tk2d's sprite colour. -->
+    <Reference Include="PlayMaker">
+      <HintPath>$(ManagedPath)/PlayMaker.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="TeamCherry.TK2D">
+      <HintPath>$(ManagedPath)/TeamCherry.TK2D.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- LocalisedString / Language, for the crest's name and description -->
+    <Reference Include="TeamCherry.Localization">
+      <HintPath>$(ManagedPath)/TeamCherry.Localization.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!--
+      Soft dependency: only SkinGate touches these types, and it is never called
+      unless BepInEx reports Stitchwork as loaded, so the plugin still runs
+      without it (minus the skin swap).
+    -->
+    <Reference Include="Stitchwork">
+      <HintPath>$(GamePath)/BepInEx/plugins/Backend/StitchWork/Stitchwork.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+  </ItemGroup>
+
+  <!-- After building, copy the DLL and the crest art into the plugins folder -->
+  <Target Name="CopyToPlugins" AfterTargets="Build" Condition="'$(NoInstall)' != 'true'">
+    <ItemGroup>
+      <CrestArt Include="$(MSBuildProjectDirectory)/../assets/*.png" />
+      <HudArt Include="$(MSBuildProjectDirectory)/../assets/hud/*.*" />
+      <FxArt Include="$(MSBuildProjectDirectory)/../assets/fx/*.*" />
+    </ItemGroup>
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).dll"
+          DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/" />
+    <Copy SourceFiles="@(CrestArt)"
+          DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/assets/" />
+    <Copy SourceFiles="@(HudArt)"
+          DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/assets/hud/" />
+    <Copy SourceFiles="@(FxArt)"
+          DestinationFolder="$(GamePath)/BepInEx/plugins/SisterOfTheVoid/assets/fx/" />
+  </Target>
+
+</Project>
