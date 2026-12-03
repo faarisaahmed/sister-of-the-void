@@ -232,7 +232,7 @@ def build(scope, outdir):
                     continue
                 sub = os.path.join(outdir, folder, f"atlas{ex.atlas_index(sd, data)}")
                 os.makedirs(sub, exist_ok=True)
-                Image.fromarray(o, "RGBA").save(os.path.join(sub, sd["name"] + ".png"))
+                Image.fromarray(o, "RGBA").save(os.path.join(sub, sd["name"] + ".png"), optimize=True)
                 written += 1
             total += written
             print(f"{folder}: {written}/{len(want)}", flush=True)
@@ -249,6 +249,6 @@ if __name__ == "__main__":
         scope = {k: v for k, v in scope.items() if k in args.only}
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "pack.json"), "w") as f:
-        json.dump({"name": "VoidSister", "author": "faaris", "version": "1.0.0",
+        json.dump({"name": "VoidSister", "author": "faaris", "version": "0.2.2",
                    "description": "Sister of the Void: Hornet, as the void took Lace"}, f)
     print("TOTAL", build(scope, os.path.join(args.out, "Sprites")))

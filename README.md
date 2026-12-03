@@ -15,14 +15,17 @@ skin modelled on Lost Lace.
 
 ## Installing
 
-Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The Releases page has
-two downloads; extract either into the game folder (the one holding
-`Hollow Knight Silksong.exe`).
+Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The crest and the skin
+are separate downloads on the Releases page.
 
-| download | adds | needs |
+| download | what it is | how to install |
 | --- | --- | --- |
-| `SisterOfTheVoid-x.y.z.zip` | `BepInEx/plugins/SisterOfTheVoid/` — the crest: the plugin and its art | BepInEx |
-| `VoidSister-skin-x.y.z.zip` | `Packs/VoidSister/` — the skin, a Stitchwork pack | Stitchwork |
+| `SisterOfTheVoid-x.y.z.zip` | the crest: the plugin and its art | extract into the game folder (the one holding `Hollow Knight Silksong.exe`); needs BepInEx |
+| `faaris-VoidSister-x.y.z.zip` | the skin as a standard Thunderstore package for Stitchwork | import into r2modman or Gale, which fetch BepInEx and Stitchwork for it |
+| `VoidSister-skin-x.y.z-manual.zip` | the same skin for installing by hand | extract into the game folder (adds `Packs/VoidSister/`); needs Stitchwork |
+
+The skin is an ordinary Stitchwork pack (`skin/` here, with its own README):
+individual sprites, only the frames that differ from vanilla.
 
 They work apart. The crest alone leaves Hornet in red; the skin alone is an
 ordinary Stitchwork pack. With both, she wears the skin all the time. To have it
@@ -303,6 +306,7 @@ python3 tools/make_hud_frame.py          # the HUD frame (reads the game's HUD a
 python3 tools/make_sister_skin.py        # the skin pack, into <game>/Packs/VoidSister (a built copy is in skin/)
 python3 tools/make_void_fx.py "<.../Hollow Knight_Data>"   # the tendril sheets (needs UnityPy and Hollow Knight)
 dotnet build SisterOfTheVoid -c Release  # builds and copies into BepInEx/plugins/
+python3 tools/package.py "<game folder>"  # the release zips, into dist/
 ```
 
 The build copies `SisterOfTheVoid.dll` and `assets/*.png` into
