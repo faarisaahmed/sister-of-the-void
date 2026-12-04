@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build the release zips into dist/.
 
-  SisterOfTheVoid-<v>.zip        the crest; extract into the game folder
-  faaris-VoidSister-<v>.zip      the skin as a Thunderstore package (mod managers)
-  VoidSister-skin-<v>-manual.zip the skin; extract into the game folder
+  SisterOfTheVoid-<v>.zip     the crest: a SisterOfTheVoid folder for BepInEx/plugins
+  VoidSister-skin-<v>.zip     the skin: a VoidSister folder for BepInEx/plugins
+  faaris-VoidSister-<v>.zip   the skin as a Thunderstore package, for uploading there
 
     python3 tools/package.py <game folder>
 
@@ -37,8 +37,8 @@ def main(game):
 
     out = os.path.join(DIST, f"SisterOfTheVoid-{VERSION}.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        dest = "BepInEx/plugins/SisterOfTheVoid"
-        src = os.path.join(game, dest)
+        dest = "SisterOfTheVoid"
+        src = os.path.join(game, "BepInEx", "plugins", dest)
         for d, dirs, files in os.walk(src):
             for f in sorted(files):
                 if f in (".DS_Store", "skin.txt"):
@@ -56,9 +56,9 @@ def main(game):
         add_tree(z, pack, "plugins/VoidSister")
     print(out)
 
-    out = os.path.join(DIST, f"VoidSister-skin-{VERSION}-manual.zip")
+    out = os.path.join(DIST, f"VoidSister-skin-{VERSION}.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
-        add_tree(z, pack, "Packs/VoidSister")
+        add_tree(z, pack, "VoidSister")
     print(out)
 
 

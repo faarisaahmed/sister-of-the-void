@@ -20,10 +20,8 @@ the air. Her needle is not taken, and keeps its steel.
 
 ## Installing
 
-* **Mod manager** (r2modman, Gale): import the zip, or install from the page.
-  BepInEx and Stitchwork come in as dependencies.
-* **By hand**: copy the `VoidSister` folder out of `plugins/` into
-  `BepInEx/plugins/`, or into `<game folder>/Packs/`.
+Drop the `VoidSister` folder into `BepInEx/plugins/` (or into
+`<game folder>/Packs/`). Needs BepInEx and Stitchwork.
 
 Then press `1` at the main menu, enable **VoidSister**, and Apply. It needs no
 pack ordering or conditions.

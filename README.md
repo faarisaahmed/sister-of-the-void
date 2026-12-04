@@ -15,17 +15,17 @@ skin modelled on Lost Lace.
 
 ## Installing
 
-Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The crest and the skin
-are separate downloads on the Releases page.
+Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The Releases page has
+two downloads. Unzip each and drop the folder inside into `BepInEx/plugins/`.
 
-| download | what it is | how to install |
+| download | folder | needs |
 | --- | --- | --- |
-| `SisterOfTheVoid-x.y.z.zip` | the crest: the plugin and its art | extract into the game folder (the one holding `Hollow Knight Silksong.exe`); needs BepInEx |
-| `faaris-VoidSister-x.y.z.zip` | the skin as a standard Thunderstore package for Stitchwork | import into r2modman or Gale, which fetch BepInEx and Stitchwork for it |
-| `VoidSister-skin-x.y.z-manual.zip` | the same skin for installing by hand | extract into the game folder (adds `Packs/VoidSister/`); needs Stitchwork |
+| `SisterOfTheVoid-x.y.z.zip` | `SisterOfTheVoid/` — the crest: the plugin and its art | BepInEx |
+| `VoidSister-skin-x.y.z.zip` | `VoidSister/` — the skin, a Stitchwork pack | Stitchwork |
 
 The skin is an ordinary Stitchwork pack (`skin/` here, with its own README):
-individual sprites, only the frames that differ from vanilla.
+individual sprites, only the frames that differ from vanilla. Enable it in
+Stitchwork's pack menu (`1` at the main menu) like any other.
 
 They work apart. The crest alone leaves Hornet in red; the skin alone is an
 ordinary Stitchwork pack. With both, she wears the skin all the time. To have it
