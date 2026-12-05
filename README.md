@@ -276,12 +276,13 @@ Hornet holds her place and throws a ragged fan of six whips over a third of a
 circle on the side she is facing, from straight beneath her round to level in
 front. The reach is short - 2.7 units against the Hunter's 3.6 side slash.
 
-What it bounces off is nearly what a vanilla slash pogo would: the hitbox
-also covers a unit behind her heels, where nothing is drawn (every vanilla
-down slash covers both sides; the fan alone stopped dead on the line under
-her), and a hit bounces her if the thing struck is below her waist and not
-more than about 70 degrees off straight down (`PogoLeniency`). Only something
-level with her, caught by the fan's top edge, is struck without a bounce.
+It bounces off whatever it touches, as every vanilla slash pogo does - the
+game's own rule, untouched. The hitbox also covers a unit behind her heels,
+where nothing is drawn: every vanilla down slash covers both sides, and the
+fan alone stopped dead on the line under her. (Until 0.4.1 the bounce was
+only given for targets judged to be below her. That judgement was made from
+the nearest point of the target to her centre, which is her own centre once
+she overlaps it - so close or large targets were struck without a bounce.)
 
 It carries her: a small push the way she faces when it is thrown
 (`PogoDrift`), and again on every bounce (`PogoBounceDrift`), so it cannot be
@@ -415,7 +416,6 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
 | `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |
 | `Swing / SwingTime`, `SwingRecovery`, `SwingCooldown`, `SlashLength`, `SlashWidth` | `0.31`, `0.11`, `0.36`, `1.09`, `0.86` | The needle swings: how long one lasts, how long she is held after it, the time between swings, and the slashes' reach and width against the Hunter's. Applies on next launch. |
-| `Swing / PogoLeniency` | `0.35` | How far to the side a thing can be and still bounce her off the down attack. Lower is more forgiving. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |
 | `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack `skin.txt` applies to, as `author/name` from its `pack.json`. |

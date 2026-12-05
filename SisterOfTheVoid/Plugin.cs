@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.4.0")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.4.1")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -64,7 +64,6 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> DashRecoil;
         internal static ConfigEntry<float> DashRecoilLift;
         internal static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> PracticeKey;
-        internal static ConfigEntry<float> PogoLeniency;
         internal static ConfigEntry<float> PogoBounceDrift;
         internal static ConfigEntry<float> TendrilFade;
         internal static ConfigEntry<bool> LogSlashes;
@@ -231,12 +230,6 @@ namespace SisterOfTheVoid
                 "Swing", "DashFollowWindow", 0.3f,
                 "Seconds after the rising slash in which attacking again throws the dive. " +
                 "An attack pressed during the rise is remembered too.");
-            PogoLeniency = Config.Bind(
-                "Swing", "PogoLeniency", 0.35f,
-                "How far out to the side a thing can be and still bounce her when the down attack " +
-                "hits it: its sideways distance times this must be less than how far it is below her. " +
-                "Lower is more forgiving; it was 0.85, which refused anything on the diagonal the " +
-                "Hunter's dive is aimed along.");
             PogoDrift = Config.Bind(
                 "Swing", "PogoDrift", 4.5f,
                 "How fast the down attack glides Hornet the way she is facing as it is " +
