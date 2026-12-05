@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.3.1")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.4.0")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -60,6 +60,7 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> DashRise;
         internal static ConfigEntry<float> DashCarry;
         internal static ConfigEntry<float> DashFollowWindow;
+        internal static ConfigEntry<float> SwingTime, SwingRecovery, SwingCooldown, SlashLength, SlashWidth;
         internal static ConfigEntry<float> DashRecoil;
         internal static ConfigEntry<float> DashRecoilLift;
         internal static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> PracticeKey;
@@ -202,6 +203,21 @@ namespace SisterOfTheVoid
             DashCarry = Config.Bind(
                 "Swing", "DashCarry", 40f,
                 "The speed the sprint attack starts forward at. The Reaper's is 50.");
+            SwingTime = Config.Bind(
+                "Swing", "SwingTime", 0.31f,
+                "How long one needle swing lasts, in seconds. The Hunter's is 0.35. Applies on next launch.");
+            SwingRecovery = Config.Bind(
+                "Swing", "SwingRecovery", 0.11f,
+                "How long she is held after a swing before she can act. The Hunter's is 0.15. Applies on next launch.");
+            SwingCooldown = Config.Bind(
+                "Swing", "SwingCooldown", 0.36f,
+                "The time from one swing to the next. The Hunter's is 0.41, the Wanderer's 0.30. Applies on next launch.");
+            SlashLength = Config.Bind(
+                "Swing", "SlashLength", 1.09f,
+                "How far the side, up and wall slashes reach, against the Hunter's. Applies on next launch.");
+            SlashWidth = Config.Bind(
+                "Swing", "SlashWidth", 0.86f,
+                "How wide those slashes are across the swing, against the Hunter's. Applies on next launch.");
             DashRecoil = Config.Bind(
                 "Swing", "DashRecoil", 1f,
                 "How hard the follow-up throws her back off the enemy before the dive, against " +

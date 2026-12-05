@@ -58,8 +58,18 @@ the right. Each is nested in a part of the creature rather than spaced on a ring
                  ( R )          tail
 ```
 
-It plays like the Hunter crest — the clone it is built from carries the vanilla
-needle, attack timings and abilities across unchanged.
+It plays like no vanilla crest. The crest is built from a copy of the Hunter's,
+which is where the needle's damage and Hornet's abilities come from, but
+every attack is its own:
+
+| | this crest | Hunter |
+| --- | --- | --- |
+| swing / recovery / next swing | 0.31s / 0.11s / 0.36s | 0.35s / 0.15s / 0.41s |
+| side slash reach, width | 3.95, narrower | 3.63 |
+| down attack | a fan of whips that carries her | a diagonal dive |
+| sprint attack | rising slash, then a dive if it hit | a lunge |
+| charged attack | 7.5 unit reach, 3 x 16 | two sweeps, 2 x 29 |
+| bind | slower, drinks void, leaves her void-fed | plain |
 
 ## How it works
 
@@ -234,7 +244,7 @@ Each attack has its own motion, in `VoidFx.cs`:
 
 | attack | what is thrown |
 | --- | --- |
-| side slash | a whip cracked down through the needle's arc with a lighter one chasing it; the alternate slash comes back up |
+| side slash | the crest's own shape and rhythm - see below; a whip cracked down through the needle's arc with a lighter one chasing it; the alternate slash comes back up |
 | up slash | whips crossing over her head |
 | down attack | the crest's own - see below |
 | sprint attack | the crest's own - see below: a rising slash with a whip dragged up through it, then a dive |
@@ -247,6 +257,17 @@ fresh per swing, so two swings never match.
 
 Droplets of void (`VoidParticles.cs`) are flung off every swing, spatter out of
 whatever it hits, and drift up off Hornet while she is in the Void.
+
+### The needle swings
+
+The side, up and wall slashes are the crest's own copies of the Hunter's,
+reshaped as a whip's: 9% longer along the swing and 14% narrower across it
+(`SlashLength`, `SlashWidth`), so a side slash reaches 3.95 units against
+the Hunter's 3.63. They come quicker too - a 0.31s swing, 0.11s recovery and
+0.36s from one swing to the next (`SwingTime`, `SwingRecovery`,
+`SwingCooldown`), a rhythm no vanilla crest has: between the Hunter's
+0.35 / 0.15 / 0.41 and the Wanderer's 0.25 / 0.10 / 0.30. Void-fed, the gap
+shortens by a further 12%.
 
 ### The down attack
 
@@ -268,8 +289,8 @@ spammed on one spot.
 
 The game picks a moveset by matching the crest's `HeroControllerConfig` against
 a list of config groups on the hero. The crest gets a config of its own (the
-Hunter's, with the down attack switched from a dive to a slash) and a group of
-its own (the Hunter's slashes plus a new down slash). The down slash object is
+Hunter's, with its own swing timings and the down attack switched from a dive
+to a slash) and a group of its own (its own slashes and down slash). The down slash object is
 cloned from the Wanderer's - the one vanilla down attack that is a plain slash
 - with its hitbox redrawn as the fan, and Hornet's pose for it borrowed from
 the same crest through a two-clip animation library.
@@ -393,6 +414,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / LongReach`, `LongReachHeight`, `ChargeLoft`, `ChargeFps` | `7.5`, `2.2`, `1.5`, `18` | The charged attack: how far it reaches, how tall its hitbox is, how tall the whips are drawn, how fast they play. |
 | `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
 | `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |
+| `Swing / SwingTime`, `SwingRecovery`, `SwingCooldown`, `SlashLength`, `SlashWidth` | `0.31`, `0.11`, `0.36`, `1.09`, `0.86` | The needle swings: how long one lasts, how long she is held after it, the time between swings, and the slashes' reach and width against the Hunter's. Applies on next launch. |
 | `Swing / PogoLeniency` | `0.35` | How far to the side a thing can be and still bounce her off the down attack. Lower is more forgiving. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |

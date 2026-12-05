@@ -154,6 +154,14 @@ namespace SisterOfTheVoid
                 Set(typeof(HeroControllerConfig), _config, "downSlashType", HeroControllerConfig.DownSlashTypes.Slash);
                 if (_lib != null)
                     Set(typeof(HeroControllerConfig), _config, "heroAnimOverrideLib", _lib);
+                // A rhythm of its own. No vanilla crest swings on these: the
+                // Hunter is 0.35 / 0.15 / 0.41, the Wanderer 0.25 / 0.10 /
+                // 0.30. A whip is quicker to throw than a needle is to swing,
+                // and quicker still to pull back.
+                Set(typeof(HeroControllerConfig), _config, "attackDuration", Mathf.Max(0.1f, Plugin.SwingTime.Value));
+                Set(typeof(HeroControllerConfig), _config, "attackRecoveryTime", Mathf.Max(0f, Plugin.SwingRecovery.Value));
+                Set(typeof(HeroControllerConfig), _config, "attackCooldownTime", Mathf.Max(0.1f, Plugin.SwingCooldown.Value));
+                Set(typeof(HeroControllerConfig), _config, "quickAttackCooldownTime", Mathf.Max(0.05f, Plugin.SwingCooldown.Value * 0.5f));
                 Set(typeof(ToolCrest), VoidCrest.Instance, "heroConfig", _config);
             }
 
@@ -163,17 +171,26 @@ namespace SisterOfTheVoid
             GameObject down = Clone(donor.DownSlashObject, root, DownSlashName);
             GameObject alt = Clone(donor.AltDownSlashObject ?? donor.DownSlashObject, root, DownSlashName + "Alt");
 
+            // Her own side, up and wall slashes: the Hunter's, reshaped into
+            // a whip's - longer and narrower.
+            GameObject side = Reshape(own.NormalSlashObject, root, "Void Slash");
+            GameObject sideAlt = Reshape(own.AlternateSlashObject, root, "Void SlashAlt");
+            GameObject up = Reshape(own.UpSlashObject, root, "Void UpSlash");
+            GameObject upAlt = own.AltUpSlashObject == own.UpSlashObject
+                ? up : Reshape(own.AltUpSlashObject, root, "Void UpSlashAlt");
+            GameObject wall = Reshape(own.WallSlashObject, root, "Void WallSlash");
+
             var group = new HeroController.ConfigGroup
             {
                 Config = _config,
                 ActiveRoot = own.ActiveRoot,
-                NormalSlashObject = own.NormalSlashObject,
-                AlternateSlashObject = own.AlternateSlashObject,
-                UpSlashObject = own.UpSlashObject,
-                AltUpSlashObject = own.AltUpSlashObject,
+                NormalSlashObject = side,
+                AlternateSlashObject = sideAlt,
+                UpSlashObject = up,
+                AltUpSlashObject = upAlt,
                 DownSlashObject = down,
                 AltDownSlashObject = alt,
-                WallSlashObject = own.WallSlashObject,
+                WallSlashObject = wall,
                 DashStab = own.DashStab,
                 DashStabAlt = own.DashStabAlt,
                 ChargeSlash = BuildCharge(own.ChargeSlash) ?? own.ChargeSlash,
@@ -181,8 +198,7 @@ namespace SisterOfTheVoid
             };
             group.Setup();
 
-            foreach (GameObject go in new[] { down, alt, own.NormalSlashObject, own.AlternateSlashObject,
-                         own.UpSlashObject, own.AltUpSlashObject, own.WallSlashObject, own.DashStab, own.DashStabAlt })
+            foreach (GameObject go in new[] { down, alt, side, sideAlt, up, upAlt, wall, own.DashStab, own.DashStabAlt })
             {
                 if (go != null)
                     HitboxOutline.Attach(go);
@@ -303,6 +319,36 @@ namespace SisterOfTheVoid
             Plugin.Log.LogInfo($"Void charged slash built: {damagers.Length} damager(s), " +
                                $"{extra + 1} x {each:0.###} needle.");
             _charge = go;
+            return go;
+        }
+
+        /// <summary>
+        /// A copy of one of the Hunter's slashes with a whip's proportions:
+        /// further along the swing, narrower across it. Each slash is sized
+        /// by a scale it resets itself to every swing (the Hunter's side
+        /// slash is 0.9 long by 1 across), so that is what is changed; the
+        /// tendrils follow, being drawn to the hitbox.
+        /// </summary>
+        private static GameObject Reshape(GameObject source, Transform parent, string name)
+        {
+            if (source == null)
+                return null;
+            GameObject go = UnityEngine.Object.Instantiate(source, parent);
+            go.name = name;
+            var attack = go.GetComponent<NailAttackBase>();
+            var f = AccessTools.Field(typeof(NailAttackBase), "scale");
+            if (attack != null && f != null)
+            {
+                Vector3 was = (Vector3)f.GetValue(attack);
+                float along = Mathf.Max(0.1f, Plugin.SlashLength.Value), across = Mathf.Max(0.1f, Plugin.SlashWidth.Value);
+                // the up slash swings along y, the others along x
+                bool vertical = Mathf.Abs(was.y) < Mathf.Abs(was.x);
+                Vector3 now = vertical
+                    ? new Vector3(was.x * across, was.y * along, was.z)
+                    : new Vector3(was.x * along, was.y * across, was.z);
+                f.SetValue(attack, now);
+                go.transform.localScale = now;
+            }
             return go;
         }
 
