@@ -237,8 +237,8 @@ Each attack has its own motion, in `VoidFx.cs`:
 | side slash | a whip cracked down through the needle's arc with a lighter one chasing it; the alternate slash comes back up |
 | up slash | whips crossing over her head |
 | down attack | the crest's own - see below |
-| dash attack | a barbed lance: a heavy spine ahead of the needle, whips swept back off it in pairs |
-| charged slash | the long stretch: spines driven straight ahead to about 9 units, whips closing onto the line; the hitbox is reshaped to match, longer and much narrower than the Hunter's (`ChargeReach`, `ChargeWidth`) |
+| sprint attack | the crest's own - see below: a rising slash with a whip dragged up through it, then a dive |
+| charged attack | the crest's own - see below: Lost Lace's thorned whips thrown 7.5 units along the ground, striking three times |
 
 Tendrils start at Hornet's needle hand, not her centre - rooted at her centre
 they came out of her forehead, since that is what leans into a swing. Which
@@ -255,6 +255,13 @@ Hornet holds her place and throws a ragged fan of six whips over a third of a
 circle on the side she is facing, from straight beneath her round to level in
 front. The reach is short - 2.7 units against the Hunter's 3.6 side slash.
 
+What it bounces off is nearly what a vanilla slash pogo would: the hitbox
+also covers a unit behind her heels, where nothing is drawn (every vanilla
+down slash covers both sides; the fan alone stopped dead on the line under
+her), and a hit bounces her if the thing struck is below her waist and not
+more than about 70 degrees off straight down (`PogoLeniency`). Only something
+level with her, caught by the fan's top edge, is struck without a bounce.
+
 It carries her: a small push the way she faces when it is thrown
 (`PogoDrift`), and again on every bounce (`PogoBounceDrift`), so it cannot be
 spammed on one spot.
@@ -266,6 +273,61 @@ its own (the Hunter's slashes plus a new down slash). The down slash object is
 cloned from the Wanderer's - the one vanilla down attack that is a plain slash
 - with its hitbox redrawn as the fan, and Hornet's pose for it borrowed from
 the same crest through a two-clip animation library.
+
+### The sprint attack
+
+Two halves (`VoidDash.cs`). The first is the Reaper's rising slash made
+smaller: a beat of wind-up, then she is carried forward and up off the ground
+with the swing - about half as high as the Reaper climbs (`DashRise`,
+`DashCarry`). The second is offered only if the first struck an enemy, and
+only while she is still in the air from it:
+attack again within `DashFollowWindow` (or during the rise; it is remembered)
+and she is thrown up and back off the enemy (`DashRecoil`), then down at it
+needle first, the way the Wanderer follows its own sprint attack, bouncing
+off whatever it hits. The throw back is what keeps her out of the enemy: the
+rise carries her onto whatever it struck, and a dive begun there starts
+inside it.
+
+Sprint attacks are run by the hero's `Sprint` state machine, which picks a
+branch by asking in turn whether the Reaper, Wanderer, Beast, Architect or
+Shaman crest is on and otherwise falls through to the Hunter's lunge. The
+mod adds a question ahead of those and two states of its own, each one action
+that does by hand what the vanilla states do with stock actions, using their
+numbers: the Reaper's climb curve (2.5 -> 25 -> 7 over 0.3s) scaled down, its
+x0.85-a-step slowing, the Wanderer's 45-forward 15-down throw. The slash
+objects are copies of `Scythe/DashUpper Slash` and `Wanderer/RecoilStab`, so
+hitboxes and timing are vanilla; Hornet's poses come from those crests'
+animation libraries. `VoidDashAttack = false` keeps the Hunter's lunge.
+
+### The charged attack
+
+The long reach: Lost Lace's own ground tendril attack
+(`LL_attack_tendrils_ground`), cut free of her body by
+`tools/make_void_reach.py` and thrown out of Hornet low along the ground -
+thorned whips that loop out 7.5 units and curl at the tip. The frames are
+drawn longer than they are tall (`LongReach`, `ChargeLoft`), which is what
+takes them from Lace's arm's length to this.
+
+It strikes three times for 16 each on a full needle (`ChargeHits`,
+`ChargeHitDamage` = 16/21; 4, 7, 10, 13 on the way up), where the Hunter's
+is two damagers of 1.4 needles. The split is the game's own mechanism, lag
+hits: the first hit is the whips landing, and the rest are played out on the
+enemy itself a moment apart (`ChargeHitGap`) whether or not it is still in
+reach - how the Architect's charged drill (0.55 + 3 x 0.5) and the Silk
+charge (2.75 + 3 x 0.25) are built. So anything hit at all takes all three.
+The slash object is the crest's own copy of the Hunter's, so the Hunter's is
+unchanged. Void-fed, the whole attack spends one charge and all three hits
+carry the bonus.
+
+## Practice room
+
+Press `F6` in game (`Practice / Key`) to be taken to a practice room: the
+right half of the Citadel's grand gallery (`Song_25`), 150 units of dead flat
+floor - picked by measuring every room's terrain colliders for the longest
+clear level stretch. The nearest of the hall's own enemies, a Grand Reed, is
+stood in front of her and frozen: it does not move, fight back or die, and
+everything else alive in the hall is switched off (`PracticeRoom.cs`). Press
+it again to be put back in front of it.
 
 ## Testing aids
 
@@ -327,9 +389,12 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / VoidDroplets` | `true` | The void droplets. |
 | `Bind / BindSlow`, `DrinkSilk`, `DrinkRange`, `VoidWard` | `0.25`, `0.5`, `14`, `true` | How much longer the bind takes; silk for a void attack drunk mid-bind, as a share of the spool; how near the attack must be; whether void hits lose their two-mask rule. |
 | `Bind / FedHits`, `FedTime`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `6`, `10`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: hits, seconds, bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. |
-| `Swing / ChargeReach`, `ChargeWidth` | `9`, `1.6` | The charged attack's long stretch. |
+| `Swing / LongReach`, `LongReachHeight`, `ChargeLoft`, `ChargeFps` | `7.5`, `2.2`, `1.5`, `18` | The charged attack: how far it reaches, how tall its hitbox is, how tall the whips are drawn, how fast they play. |
+| `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
+| `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil` | `true`, `0.5`, `40`, `0.3`, `1` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it. |
+| `Swing / PogoLeniency` | `0.35` | How far to the side a thing can be and still bounce her off the down attack. Lower is more forgiving. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
-| `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`). |
+| `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |
 | `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack `skin.txt` applies to, as `author/name` from its `pack.json`. |
 
 Turning `UnlockAllSlots` off after a save has already unlocked the sockets will not

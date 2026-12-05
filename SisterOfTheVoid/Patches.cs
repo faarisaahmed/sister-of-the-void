@@ -86,12 +86,19 @@ namespace SisterOfTheVoid
                     return;
 
                 int before = hitInstance.DamageDealt;
-                float m = VoidState.DamageMultiplier(__instance);
+                // The charged attack's later hits are the same strike still
+                // landing: they are as strong as its first was, and the
+                // whole attack spends one charge, not one a hit.
+                bool followOn = hitInstance.HitEffectsType == EnemyHitEffectsProfile.EffectsTypes.LagHit
+                    && VoidMoveset.IsCharge(hitInstance.Source);
                 int fedBefore = VoidState.FedHits;
-                bool fed = VoidState.Fed;
+                bool fed = followOn ? VoidMoveset.ChargeWasFed : VoidState.Fed;
+                float m = VoidState.DamageMultiplier(__instance, fed);
                 if (!Mathf.Approximately(m, 1f))
                     hitInstance.DamageDealt = Mathf.Max(1, Mathf.RoundToInt(hitInstance.DamageDealt * m));
-                if (fed)
+                if (!followOn && VoidMoveset.IsCharge(hitInstance.Source))
+                    VoidMoveset.ChargeWasFed = fed;
+                if (fed && !followOn)
                     VoidState.Spend();
                 if (Plugin.LogSlashes.Value)
                     Plugin.Log.LogInfo($"[hit] {__instance.name} hp={__instance.hp} fed={fedBefore}->{VoidState.FedHits} base damage {before} -> {hitInstance.DamageDealt} silk={HeroController.instance.playerData.silk}");
@@ -101,6 +108,59 @@ namespace SisterOfTheVoid
             {
                 Plugin.Log.LogError("VoidDamage: " + e);
             }
+        }
+    }
+
+    /// <summary>
+    /// The charged attack strikes each enemy once and lets its follow-on
+    /// hits do the rest. It is two damagers, switched on in turn; without
+    /// this an enemy standing in both would be struck by each and take the
+    /// follow-on hits twice over.
+    /// </summary>
+    [HarmonyPatch(typeof(HealthManager), nameof(HealthManager.Hit), typeof(HitInstance))]
+    internal static class ChargeOnce
+    {
+        private static bool Prefix(HealthManager __instance, HitInstance hitInstance,
+                                   ref IHitResponder.HitResponse __result)
+        {
+            try
+            {
+                if (hitInstance.HitEffectsType == EnemyHitEffectsProfile.EffectsTypes.LagHit
+                    || !VoidMoveset.IsCharge(hitInstance.Source))
+                    return true;
+                if (VoidMoveset.ChargeFirstStrike(__instance))
+                    return true;
+                __result = IHitResponder.Response.None;
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("ChargeOnce: " + e);
+                return true;
+            }
+        }
+    }
+
+    /// <summary>
+    /// The sprint attack's second half. For a moment after the rising slash
+    /// an attack is not an attack but the dive - the way the Wanderer's
+    /// sprint attack hands its follow-up to the same button.
+    /// </summary>
+    [HarmonyPatch(typeof(HeroController), "Attack")]
+    internal static class DashFollowUp
+    {
+        private static bool Prefix(HeroController __instance)
+        {
+            try
+            {
+                if (Patched.CrestEquipped && VoidDash.TryFollowUp(__instance))
+                    return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("DashFollowUp: " + e);
+            }
+            return true;
         }
     }
 
@@ -200,9 +260,14 @@ namespace SisterOfTheVoid
     internal static class PogoOnlyBelow
     {
         /// <summary>
-        /// Below means: the nearest part of the target is under her centre,
-        /// and more under her than out to the side (steeper than about 40
-        /// degrees down).
+        /// Below means: the nearest part of the target is under her waist -
+        /// the Wanderer's down slash, which this is built from, starts 0.4
+        /// under her and bounces off anything it touches - and not so far
+        /// out to the side that it is really beside her. That second test
+        /// was once steeper than 40 degrees, which refused every target on
+        /// the diagonal a Hunter player aims a pogo along; it is now about
+        /// 20, enough only to stop the fan's top edge lifting her off
+        /// something level with her.
         /// </summary>
         public static bool IsBelow(GameObject target)
         {
@@ -213,7 +278,7 @@ namespace SisterOfTheVoid
             Vector2 from = hero.transform.position;
             Vector2 at = col != null ? col.ClosestPoint(from) : (Vector2)target.transform.position;
             Vector2 d = at - from;
-            return d.y < -0.45f && -d.y >= Mathf.Abs(d.x) * 0.85f;
+            return d.y < -0.4f && -d.y >= Mathf.Abs(d.x) * Mathf.Max(0f, Plugin.PogoLeniency.Value);
         }
 
         public static bool IsVoidPogo(Component attack) =>

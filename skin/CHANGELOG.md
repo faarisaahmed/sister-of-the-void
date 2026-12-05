@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.3.0
+* No change to the skin; the number is kept in step with the crest mod.
+
 ## 0.2.2
 * Packaged in the standard Thunderstore shape (manifest, icon,
   `plugins/VoidSister/Stitchwork/`), so mod managers install it and its

@@ -31,6 +31,7 @@ namespace SisterOfTheVoid
 
         private static Sheet _whips;    // the Vessel's eight frames, as drawn
         private static Sheet _spines;   // the same ink unbent, for thrusts
+        private static Sheet _reach;    // Lost Lace's thorned whips, for the charged attack
         private static bool _loadTried;
 
         private static readonly List<VoidTendril> _pool = new List<VoidTendril>();
@@ -45,6 +46,7 @@ namespace SisterOfTheVoid
                     _loadTried = true;
                     _whips = Load("tendril");
                     _spines = Load("spine") ?? _whips;
+                    _reach = Load("reach");
                 }
                 return _whips != null;
             }
@@ -60,14 +62,17 @@ namespace SisterOfTheVoid
                 return;
             string png = Path.Combine(FxDir, "tendril.png");
             string png2 = Path.Combine(FxDir, "spine.png");
+            string png3 = Path.Combine(FxDir, "reach.png");
             if ((File.Exists(png) && File.GetLastWriteTimeUtc(png) != _whips.Stamp)
-                || (File.Exists(png2) && _spines != _whips && File.GetLastWriteTimeUtc(png2) != _spines.Stamp))
+                || (File.Exists(png2) && _spines != _whips && File.GetLastWriteTimeUtc(png2) != _spines.Stamp)
+                || (File.Exists(png3) && (_reach == null || File.GetLastWriteTimeUtc(png3) != _reach.Stamp)))
             {
                 Sheet w = Load("tendril");
                 if (w != null)
                 {
                     _whips = w;
                     _spines = Load("spine") ?? _whips;
+                    _reach = Load("reach");
                 }
             }
         }
@@ -152,8 +157,11 @@ namespace SisterOfTheVoid
             HeroController hero = HeroController.instance;
             if (hero == null)
                 return;
-            if (!Aim(attack.gameObject, hero.transform, out Vector2 dir, out float reach))
+            bool dash = attack.name == VoidDash.RiseName || attack.name == VoidDash.DiveName;
+            if (!Aim(attack.gameObject, hero.transform, out Vector2 dir, out float reach) && !dash)
                 return;
+            if (dash)
+                reach = Furthest(attack.gameObject, hero.transform);
 
             if (Plugin.LogSlashes.Value)
                 Describe(attack, dir, reach);
@@ -162,7 +170,11 @@ namespace SisterOfTheVoid
             // the game alternates two slash objects; follow it, so the lash
             // comes down on one swing and back up on the next
             float turn = attack.name.Contains("Alt") ? -1f : 1f;
-            if (attack is DashStabNailAttack || attack.name.Contains("Dash"))
+            if (attack.name == VoidDash.RiseName)
+                Rise(hero, reach);
+            else if (attack.name == VoidDash.DiveName)
+                Dive(hero, reach);
+            else if (attack is DashStabNailAttack || attack.name.Contains("Dash"))
             {
                 var watch = attack.GetComponent<VoidAttackWatch>();
                 if (watch != null)
@@ -403,6 +415,70 @@ namespace SisterOfTheVoid
         }
 
         /// <summary>
+        /// The dash attack's first half: she comes up off the ground and a
+        /// whip is dragged up with her - from low in front, through level,
+        /// to over her head, the arc the Reaper's rising slash cuts. Kept as
+        /// light as a plain swing: one whip, one chasing it, sometimes a
+        /// short third.
+        /// </summary>
+        private static void Rise(HeroController hero, float reach)
+        {
+            reach = Mathf.Clamp(reach, 3.2f, 5f);
+            float s = Scale(reach, _whips), thick = Plugin.TendrilThickness.Value;
+            float fps = Plugin.TendrilFps.Value * 0.9f;
+            Vector2 hand = Hand(HandSide);
+
+            // forward is 180 and up is 90: it starts below level and climbs
+            Spawn(hero, 238f, 112f + Random.Range(-6f, 6f), s * Random.Range(0.97f, 1.05f),
+                  thick * 1.1f, false, 0f, fps, Run(6), hand);
+            Spawn(hero, 252f, 138f + Random.Range(-6f, 6f), s * Random.Range(0.64f, 0.76f),
+                  thick * 0.9f, true, 0.035f, fps * 1.1f, Run(5), hand);
+            if (Random.value < 0.6f)
+                Spawn(hero, 205f, 96f, s * Random.Range(0.4f, 0.52f), thick, false, 0.06f,
+                      fps * 1.2f, Run(4), hand);
+
+            var mid = Quaternion.Euler(0f, 0f, 150f) * Vector3.right;
+            VoidParticles.Swing(hero.transform, hand, mid, reach, 10, 1f);
+        }
+
+        /// <summary>
+        /// And its second: thrown back down out of the rise, needle first.
+        /// One spine along the line she is falling on and a whip torn off
+        /// it behind - no more than that, it is over in a blink.
+        /// </summary>
+        private static void Dive(HeroController hero, float reach)
+        {
+            reach = Mathf.Clamp(reach, 3.2f, 5f);
+            float ss = Scale(reach, _spines), sw = Scale(reach, _whips);
+            float thick = Plugin.TendrilThickness.Value;
+            float fps = Plugin.TendrilFps.Value * 0.9f;
+            Vector2 hand = Hand(HandThrust);
+            const float line = 198f;         // forward and a little down: the way she is thrown
+
+            Spawn(hero, line, line, ss, thick * 1.6f, Random.value < 0.5f, 0f, fps, Shiver(5), hand, 0.2f, _spines);
+            Spawn(hero, line - 26f, line - 8f, sw * Random.Range(0.55f, 0.68f), thick, false, 0.02f,
+                  fps * 1.1f, EasyRun(5), hand, 0.3f);
+            if (Random.value < 0.5f)
+                Spawn(hero, line + 20f, line + 6f, sw * Random.Range(0.4f, 0.5f), thick, true, 0.035f,
+                      fps * 1.2f, EasyRun(4), hand, 0.3f);
+
+            var dir = Quaternion.Euler(0f, 0f, line) * Vector3.right;
+            VoidParticles.Swing(hero.transform, hand, dir, reach, 10, 0f);
+        }
+
+        /// <summary>How far the hitbox gets from her, whichever way it points.</summary>
+        private static float Furthest(GameObject attack, Transform hero)
+        {
+            var poly = attack.GetComponent<PolygonCollider2D>();
+            float far = 0f;
+            if (poly != null)
+                foreach (Vector2 p in poly.points)
+                    far = Mathf.Max(far, ((Vector2)hero.InverseTransformPoint(
+                        attack.transform.TransformPoint(p + poly.offset))).magnitude);
+            return far > 0.5f ? far : 3.6f;
+        }
+
+        /// <summary>
         /// Attacks the hero's state machine runs for itself - the dash attack
         /// and the charged slash. Those never pass through the needle's own
         /// start-of-swing call, so a watcher on each object reports them.
@@ -438,6 +514,11 @@ namespace SisterOfTheVoid
         /// </summary>
         private static void OnChargeSlash(HeroController hero)
         {
+            if (_reach != null)
+            {
+                Reach(hero);
+                return;
+            }
             Vector2 dir = Vector2.left;          // forward, in her own space
             float reach = Mathf.Max(3f, Plugin.ChargeReach.Value);
             float ss = Scale(reach, _spines), sw = Scale(reach, _whips);
@@ -472,6 +553,46 @@ namespace SisterOfTheVoid
             VoidParticles.Swing(hero.transform, hand, dir, reach, 34, 0f);
             if (Plugin.LogSlashes.Value)
                 Plugin.Log.LogInfo($"[swing] charged stretch reach={reach:0.00}");
+        }
+
+        // Where the long reach leaves her: chest height and a little behind
+        // her middle, so the cut end of the sheet is hidden by her body and
+        // the loops run low over the ground.
+        private static readonly Vector2 ReachRoot = new Vector2(-0.3f, -0.45f);
+
+        /// <summary>
+        /// The charged attack: the long reach. These are Lost Lace's own
+        /// thorned whips - her ground tendril attack, cut free of her body -
+        /// thrown out of Hornet a long way along the ground, looping and
+        /// curling at the tip as hers do. The frames are drawn much longer
+        /// than they are tall, which is what takes them from Lace's arm's
+        /// length to this: far, low and thin. A second, shorter set runs a
+        /// frame behind the first so the bundle is four whips and not two.
+        /// </summary>
+        private static void Reach(HeroController hero)
+        {
+            float reach = Mathf.Max(3f, Plugin.ChargeReach.Value);
+            float s = Scale(reach, _reach);
+            // how tall the loops stand, set apart from how far they go
+            float loft = Mathf.Max(0.4f, Plugin.ChargeLoft.Value);
+            float fps = Mathf.Max(6f, Plugin.ChargeFps.Value);
+            Vector2 root = Hand(ReachRoot);
+            int n = _reach.Frames.Length;
+            var all = new int[n];
+            for (int i = 0; i < n; i++) all[i] = i;
+            var late = new int[n - 1];
+            for (int i = 0; i < n - 1; i++) late[i] = i;
+
+            // flipped, because turning the sheet round to face forward also
+            // turns it over: this puts the curl back on top
+            Spawn(hero, 180f, 180f, s, loft / s, true, 0f, fps, all, root, 0.35f, _reach,
+                  behind: true, growTime: 0.07f);
+            Spawn(hero, 176f, 178f, s * 0.8f, loft * 0.8f / (s * 0.8f), true, 1f / fps, fps, late,
+                  root + new Vector2(0f, -0.12f), 0.35f, _reach, behind: true, growTime: 0.07f);
+
+            VoidParticles.Swing(hero.transform, root, Vector2.left, reach, 18, 0f);
+            if (Plugin.LogSlashes.Value)
+                Plugin.Log.LogInfo($"[swing] charged reach {reach:0.00}");
         }
 
         /// <summary>
@@ -778,14 +899,15 @@ namespace SisterOfTheVoid
     }
 
     /// <summary>
-    /// Reshapes the charged slash's hitbox to the long stretch while the
-    /// crest is on, and puts it back when it is not - the object is the
-    /// Hunter's, shared with that crest.
+    /// Reshapes the charged slash's hitbox to the long reach. The object is
+    /// the crest's own copy of the Hunter's charged slash, so the Hunter's
+    /// is untouched; the copy still goes back to its first shape if the
+    /// reach is switched off.
     ///
     /// The shape is given in the hero's own space and carried into each
     /// collider's, whatever the slash's animator is doing to the transforms
     /// in between, so what can hit stays under what is drawn. Longer than
-    /// the Hunter's slash, and much narrower.
+    /// the Hunter's slash, and lower.
     /// </summary>
     internal sealed class VoidChargeReach : MonoBehaviour
     {
@@ -849,13 +971,15 @@ namespace SisterOfTheVoid
             }
             float reach = Mathf.Max(3f, Plugin.ChargeReach.Value);
             float half = Mathf.Max(0.2f, Plugin.ChargeWidth.Value * 0.5f);
-            float y = -0.3f;                       // the height of her needle hand
-            // forward is -x for her: a lance, blunt at her end, tapered at the tip
+            float y = -0.4f;                       // the middle of the loops
+            // forward is -x for her: the bundle of whips - full height where
+            // the loops stand, drawn in to the curl at the tip
             var shape = new[]
             {
-                new Vector2(0.3f, y + half), new Vector2(-reach * 0.78f, y + half * 0.9f),
-                new Vector2(-reach, y + half * 0.25f), new Vector2(-reach, y - half * 0.25f),
-                new Vector2(-reach * 0.78f, y - half * 0.9f), new Vector2(0.3f, y - half),
+                new Vector2(0.3f, y + half * 0.8f), new Vector2(-reach * 0.55f, y + half),
+                new Vector2(-reach * 0.9f, y + half * 0.8f), new Vector2(-reach, y + half * 0.2f),
+                new Vector2(-reach, y - half * 0.5f), new Vector2(-reach * 0.85f, y - half),
+                new Vector2(0.3f, y - half),
             };
             foreach (Box b in _boxes)
             {

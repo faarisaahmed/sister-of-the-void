@@ -249,6 +249,6 @@ if __name__ == "__main__":
         scope = {k: v for k, v in scope.items() if k in args.only}
     os.makedirs(args.out, exist_ok=True)
     with open(os.path.join(args.out, "pack.json"), "w") as f:
-        json.dump({"name": "VoidSister", "author": "faaris", "version": "0.2.2",
+        json.dump({"name": "VoidSister", "author": "faaris", "version": "0.3.0",
                    "description": "Sister of the Void: Hornet, as the void took Lace"}, f)
     print("TOTAL", build(scope, os.path.join(args.out, "Sprites")))

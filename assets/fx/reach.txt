@@ -1,0 +1,8 @@
+frames=8
+cols=4
+cellW=187
+cellH=195
+pivotX=4.00
+pivotY=84.85
+ppu=64
+reach=2.688

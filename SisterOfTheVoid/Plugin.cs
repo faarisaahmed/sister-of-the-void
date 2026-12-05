@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.2.2")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.3.0")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -51,6 +51,18 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> PogoDrift;
         internal static ConfigEntry<float> ChargeReach;
         internal static ConfigEntry<float> ChargeWidth;
+        internal static ConfigEntry<float> ChargeLoft;
+        internal static ConfigEntry<float> ChargeFps;
+        internal static ConfigEntry<float> ChargeHitDamage;
+        internal static ConfigEntry<int> ChargeHits;
+        internal static ConfigEntry<float> ChargeHitGap;
+        internal static ConfigEntry<bool> VoidDashAttack;
+        internal static ConfigEntry<float> DashRise;
+        internal static ConfigEntry<float> DashCarry;
+        internal static ConfigEntry<float> DashFollowWindow;
+        internal static ConfigEntry<float> DashRecoil;
+        internal static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> PracticeKey;
+        internal static ConfigEntry<float> PogoLeniency;
         internal static ConfigEntry<float> PogoBounceDrift;
         internal static ConfigEntry<float> TendrilFade;
         internal static ConfigEntry<bool> LogSlashes;
@@ -150,13 +162,60 @@ namespace SisterOfTheVoid
                 "fan of tendrils down and forward on the side she faces. Turn this off to keep the " +
                 "Hunter's diagonal dive. Takes effect on the next launch.");
             ChargeReach = Config.Bind(
-                "Swing", "ChargeReach", 9.0f,
-                "How far the charged attack's long stretch of void reaches, in world units, " +
-                "for both the tendrils and the hitbox (the Hunter's charged slash reaches about 5.6). " +
+                "Swing", "LongReach", 7.5f,
+                "How far the charged attack's long reach of thorned whips goes, in world units, " +
+                "for both the tendrils and the hitbox (the Hunter's charged slash reaches about 6). " +
                 "0 leaves the hitbox as the Hunter's.");
             ChargeWidth = Config.Bind(
-                "Swing", "ChargeWidth", 1.6f,
-                "How tall the charged attack's hitbox is. The stretch is long and narrow.");
+                "Swing", "LongReachHeight", 2.2f,
+                "How tall the charged attack's hitbox is: from the ground to the top of the loops.");
+            ChargeLoft = Config.Bind(
+                "Swing", "ChargeLoft", 1.5f,
+                "How tall the charged attack's whips are drawn, against how Lost Lace's own " +
+                "stand at 1. Only the look.");
+            ChargeFps = Config.Bind(
+                "Swing", "ChargeFps", 18f,
+                "Playback speed of the charged attack's eight frames. Lost Lace plays hers at 14.");
+            ChargeHitDamage = Config.Bind(
+                "Swing", "ChargeHitDamage", 0.762f,
+                "Damage of each of the charged attack's hits, as a multiple of the needle's. " +
+                "0.762 is 16 of a full needle's 21 (and 4, 7, 10, 13 on the way up).");
+            ChargeHits = Config.Bind(
+                "Swing", "ChargeHits", 3,
+                "How many times the charged attack strikes whatever it catches. The first is the " +
+                "whips landing; the rest follow on their own, as the Architect's charged drill and " +
+                "the Silk charge do, so an enemy that is hit at all takes every one. Takes effect " +
+                "on the next launch.");
+            ChargeHitGap = Config.Bind(
+                "Swing", "ChargeHitGap", 0.09f,
+                "Seconds between those hits. Takes effect on the next launch.");
+            VoidDashAttack = Config.Bind(
+                "Swing", "VoidDashAttack", true,
+                "Give the crest its own sprint attack: a rising slash that lifts Hornet a little, " +
+                "and, on attacking again in the air after it, a dive back down. Turn this off to " +
+                "keep the Hunter's lunge. Takes effect on the next launch.");
+            DashRise = Config.Bind(
+                "Swing", "DashRise", 0.5f,
+                "How high the sprint attack lifts her, against the Reaper's rising slash at 1 " +
+                "(which climbs about four and a half units).");
+            DashCarry = Config.Bind(
+                "Swing", "DashCarry", 40f,
+                "The speed the sprint attack starts forward at. The Reaper's is 50.");
+            DashRecoil = Config.Bind(
+                "Swing", "DashRecoil", 1f,
+                "How hard the follow-up throws her up and back off the enemy before the dive, " +
+                "against the Wanderer's (20 up, 30 back). It is what keeps the dive from starting " +
+                "inside the enemy; lower it and she dives from closer.");
+            DashFollowWindow = Config.Bind(
+                "Swing", "DashFollowWindow", 0.3f,
+                "Seconds after the rising slash in which attacking again throws the dive. " +
+                "An attack pressed during the rise is remembered too.");
+            PogoLeniency = Config.Bind(
+                "Swing", "PogoLeniency", 0.35f,
+                "How far out to the side a thing can be and still bounce her when the down attack " +
+                "hits it: its sideways distance times this must be less than how far it is below her. " +
+                "Lower is more forgiving; it was 0.85, which refused anything on the diagonal the " +
+                "Hunter's dive is aimed along.");
             PogoDrift = Config.Bind(
                 "Swing", "PogoDrift", 4.5f,
                 "How fast the down attack glides Hornet the way she is facing as it is " +
@@ -202,6 +261,11 @@ namespace SisterOfTheVoid
                 "Debug", "ShowHitboxes", false,
                 "Outline each of the crest's attack hitboxes in red while it is live. " +
                 "For testing.");
+            PracticeKey = Config.Bind(
+                "Practice", "Key", new BepInEx.Configuration.KeyboardShortcut(KeyCode.F6),
+                "Press in game to go to the practice room: a long flat hall with one enemy in it " +
+                "(a Grand Reed) that does not move, fight back or die. Press again to be put back " +
+                "in front of it. Leave by any exit, or quit to the menu, as usual.");
             Mute = Config.Bind(
                 "Debug", "Mute", false,
                 "Hold the game's master volume at zero, from before the first sound. " +
@@ -233,6 +297,8 @@ namespace SisterOfTheVoid
                 AudioListener.volume = 0f;
 
             HeroController hero = HeroController.instance;
+            try { if (PracticeKey.Value.IsDown()) PracticeRoom.Go(this); }
+            catch (System.Exception e) { Log.LogError("Practice room: " + e); }
             VoidState.Tick(hero);
             BindProbe(hero);
             VoidParticles.Tick(hero);
@@ -399,6 +465,16 @@ namespace SisterOfTheVoid
                     if (!b.IsVisiblyThreaded) b.BecomeThreadedNoSing();
                     HarmonyLib.AccessTools.Field(typeof(BlackThreadState), "queuedForceAttack")?.SetValue(b, true);
                 }
+            }
+            else if (parts[0] == "practice")
+            {
+                PracticeRoom.Go(this);
+            }
+            else if (parts[0] == "charge")
+            {
+                // throw the charged attack without the hold: the bridge cannot hold a button
+                foreach (PlayMakerFSM f in hero.GetComponents<PlayMakerFSM>())
+                    if (f.FsmName == "Nail Arts") f.SetState("Get Charge Slash");
             }
             else if (parts[0] == "fed")
             {

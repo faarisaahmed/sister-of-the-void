@@ -48,14 +48,17 @@ namespace SisterOfTheVoid
         public static float HasteMultiplier => Fed ? 1f + Mathf.Max(0f, Plugin.FedHaste.Value) : 1f;
 
         /// <summary>Needle damage against this enemy, as a multiplier.</summary>
-        public static float DamageMultiplier(HealthManager enemy)
+        public static float DamageMultiplier(HealthManager enemy) => DamageMultiplier(enemy, Fed);
+
+        /// <summary>The same, for a hit that was thrown fed or unfed whatever she is now.</summary>
+        public static float DamageMultiplier(HealthManager enemy, bool fed)
         {
             var thread = enemy != null ? enemy.GetComponent<BlackThreadState>() : null;
             if (thread != null && thread.IsVisiblyThreaded)                       // the void
-                return Fed ? 1f + Mathf.Max(0f, Plugin.FedDamage.Value) : 1f;
+                return fed ? 1f + Mathf.Max(0f, Plugin.FedDamage.Value) : 1f;
             if (thread != null)                                                   // could be threaded, is not
-                return Fed ? 1f + Plugin.FedDamageOther.Value : Mathf.Clamp(Plugin.UnvoidedDamage.Value, 0.1f, 1f);
-            return Fed ? 1f + Mathf.Max(0f, Plugin.FedDamageOther.Value) : 1f;    // bosses and the like
+                return fed ? 1f + Plugin.FedDamageOther.Value : Mathf.Clamp(Plugin.UnvoidedDamage.Value, 0.1f, 1f);
+            return fed ? 1f + Mathf.Max(0f, Plugin.FedDamageOther.Value) : 1f;    // bosses and the like
         }
 
         private static float _lastSpend = -10f;

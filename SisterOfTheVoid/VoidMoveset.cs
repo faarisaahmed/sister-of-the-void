@@ -40,15 +40,26 @@ namespace SisterOfTheVoid
         private const float FanRadius = 2.4f;
         private static readonly Vector2 FanCentre = new Vector2(-0.1f, -0.35f);
 
+        // Under her heels. The fan as drawn stops dead on the line straight
+        // beneath her, so anything a hair behind that line was missed
+        // outright - where every vanilla down slash covers both sides (the
+        // Wanderer's runs 1.75 behind her, the Reaper's 1.8). This is a
+        // smaller allowance than either, and nothing is drawn for it.
+        private static readonly Vector2[] Heel =
+        {
+            new Vector2(1.0f, -1.0f), new Vector2(0.95f, -2.05f), new Vector2(0.45f, -2.6f),
+        };
+
         private static Vector2[] FanHitbox()
         {
             const int steps = 7;
-            var pts = new Vector2[steps + 2];
+            var pts = new Vector2[steps + 2 + Heel.Length];
             pts[0] = FanCentre + new Vector2(0.35f, 0.1f);      // a little behind her hand, so nothing slips past close in
+            Heel.CopyTo(pts, 1);
             for (int i = 0; i <= steps; i++)
             {
                 float a = Mathf.Lerp(FanFrom + 4f, FanTo, i / (float)steps) * Mathf.Deg2Rad;
-                pts[i + 1] = FanCentre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * FanRadius;
+                pts[i + 1 + Heel.Length] = FanCentre + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * FanRadius;
             }
             return pts;
         }
@@ -56,6 +67,24 @@ namespace SisterOfTheVoid
         private static HeroControllerConfig _config;
         private static tk2dSpriteAnimation _lib;
         private static HeroController _builtFor;
+        private static GameObject _charge;
+
+        public const string ChargeName = "Void Charge Slash";
+
+        /// <summary>Whether the charged attack's first hit landed fed; its later hits follow it.</summary>
+        public static bool ChargeWasFed;
+
+        private static readonly HashSet<HealthManager> _chargeStruck = new HashSet<HealthManager>();
+
+        /// <summary>The charged attack has been thrown: nothing has been struck by it yet.</summary>
+        public static void ChargeStarted() => _chargeStruck.Clear();
+
+        /// <summary>True the first time this throw reaches this enemy, false after.</summary>
+        public static bool ChargeFirstStrike(HealthManager enemy) => _chargeStruck.Add(enemy);
+
+        /// <summary>Is this damager part of the crest's charged attack?</summary>
+        public static bool IsCharge(GameObject source) =>
+            source != null && _charge != null && source.transform.IsChildOf(_charge.transform);
 
         public static void Ensure(HeroController hero)
         {
@@ -84,12 +113,13 @@ namespace SisterOfTheVoid
             HeroControllerConfig baseConfig = _config != null
                 ? null
                 : VoidCrest.Instance.HeroConfig;
-            HeroController.ConfigGroup own = null, donor = null, mine = null;
+            HeroController.ConfigGroup own = null, donor = null, mine = null, reaper = null;
             foreach (HeroController.ConfigGroup g in groups)
             {
                 if (g == null || g.Config == null) continue;
                 if (_config != null && g.Config == _config) mine = g;
                 if (g.Config.name == DonorGroup) donor = g;
+                if (g.Config.name == "Reaper") reaper = g;
             }
             if (mine != null)
                 return;      // this hero already has the group
@@ -117,7 +147,7 @@ namespace SisterOfTheVoid
             if (_config == null)
             {
                 _baseName = own.Config.name;
-                _lib = BuildLibrary(donor.Config);
+                _lib = BuildLibrary(donor.Config, reaper != null ? reaper.Config : null);
                 _config = UnityEngine.Object.Instantiate(own.Config);
                 _config.name = VoidCrest.CrestId;
                 _config.hideFlags = HideFlags.HideAndDontSave;
@@ -146,7 +176,7 @@ namespace SisterOfTheVoid
                 WallSlashObject = own.WallSlashObject,
                 DashStab = own.DashStab,
                 DashStabAlt = own.DashStabAlt,
-                ChargeSlash = own.ChargeSlash,
+                ChargeSlash = BuildCharge(own.ChargeSlash) ?? own.ChargeSlash,
                 TauntSlash = own.TauntSlash,
             };
             group.Setup();
@@ -159,8 +189,16 @@ namespace SisterOfTheVoid
             }
             VoidAttackWatch.Attach(own.DashStab, charge: false);
             VoidAttackWatch.Attach(own.DashStabAlt, charge: false);
-            VoidAttackWatch.Attach(own.ChargeSlash, charge: true);
-            VoidChargeReach.Attach(own.ChargeSlash);
+            VoidAttackWatch.Attach(group.ChargeSlash, charge: true);
+            VoidChargeReach.Attach(group.ChargeSlash);
+            try
+            {
+                VoidDash.Build(hero, root, donor, reaper);
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError("VoidDash: " + e);
+            }
             // Setup switches the group's root off, expecting to be run before
             // any crest is live; this one shares the Hunter's root.
             if (own.ActiveRoot != null)
@@ -184,14 +222,24 @@ namespace SisterOfTheVoid
         /// hold the clips it changes - anything missing falls through to the
         /// shared one - so this holds exactly the two the down slash plays.
         /// </summary>
-        private static tk2dSpriteAnimation BuildLibrary(HeroControllerConfig donor)
+        private static tk2dSpriteAnimation BuildLibrary(HeroControllerConfig donor, HeroControllerConfig reaper)
         {
             var clips = new List<tk2dSpriteAnimationClip>();
-            foreach (string name in new[] { "DownSlash", "DownSlashAlt" })
+            foreach (string name in new[] { "DownSlash", "DownSlashAlt", VoidDash.DiveClip, VoidDash.RecoilClip })
             {
                 tk2dSpriteAnimationClip c = donor.GetAnimationClip(name);
                 if (c != null)
                     clips.Add(c);
+            }
+            // her poses for the sprint attack's rise are the Reaper's
+            if (reaper != null && Plugin.VoidDashAttack.Value)
+            {
+                foreach (string name in new[] { VoidDash.AnticClip, VoidDash.RiseClip, "Dash Upper Recovery" })
+                {
+                    tk2dSpriteAnimationClip c = reaper.GetAnimationClip(name);
+                    if (c != null)
+                        clips.Add(c);
+                }
             }
             if (clips.Count == 0)
                 return null;
@@ -201,6 +249,61 @@ namespace SisterOfTheVoid
             var lib = go.AddComponent<tk2dSpriteAnimation>();
             lib.clips = clips.ToArray();
             return lib;
+        }
+
+        /// <summary>
+        /// The crest's own charged slash: a copy of the Hunter's, so its
+        /// damage and its shape can be the crest's without changing the
+        /// Hunter's. The Hunter's is two damagers switched on one after the
+        /// other by its animation, 1.4 needles each. Here whichever of the
+        /// two reaches an enemy first is the hit - the other is turned away
+        /// from that enemy by ChargeOnce - and the rest of the hits come as lag
+        /// hits: the game's own way of splitting an attack's damage, a few
+        /// more strikes played out on the enemy itself a moment apart
+        /// whether or not it is still in reach. The Architect's charged
+        /// drill (0.55 + 3 x 0.5) and the Silk charge (2.75 + 3 x 0.25) are
+        /// built the same way.
+        /// </summary>
+        private static GameObject BuildCharge(GameObject source)
+        {
+            if (source == null)
+                return null;
+            if (_charge != null)
+                return _charge;
+            GameObject go = UnityEngine.Object.Instantiate(source, source.transform.parent);
+            go.name = ChargeName;
+            go.SetActive(false);
+
+            float each = Mathf.Clamp(Plugin.ChargeHitDamage.Value, 0.05f, 5f);
+            int extra = Mathf.Clamp(Plugin.ChargeHits.Value, 1, 8) - 1;
+            float gap = Mathf.Clamp(Plugin.ChargeHitGap.Value, 0.03f, 1f);
+            var lagField = AccessTools.Field(typeof(DamageEnemies), "lagHitOptions");
+            var profileField = AccessTools.Field(typeof(DamageEnemies), "lagHitOptionsProfile");
+            DamageEnemies[] damagers = go.GetComponentsInChildren<DamageEnemies>(includeInactive: true);
+            foreach (DamageEnemies d in damagers)
+            {
+                d.nailDamageMultiplier = each;
+                if (extra > 0 && lagField != null)
+                {
+                    profileField?.SetValue(d, null);
+                    lagField.SetValue(d, new LagHitOptions
+                    {
+                        UseNailDamage = true,
+                        NailDamageMultiplier = each,
+                        DamageType = LagHitDamageType.Slash,
+                        // the first of them comes one gap after the hit itself
+                        StartDelay = 0f,
+                        HitDelay = gap,
+                        HitCount = extra,
+                        MagnitudeMult = 0f,
+                        HitsGiveSilk = false,
+                    });
+                }
+            }
+            Plugin.Log.LogInfo($"Void charged slash built: {damagers.Length} damager(s), " +
+                               $"{extra + 1} x {each:0.###} needle.");
+            _charge = go;
+            return go;
         }
 
         private static GameObject Clone(GameObject source, Transform parent, string name)
@@ -279,7 +382,11 @@ namespace SisterOfTheVoid
         {
             _wasDrawing = false;
             if (Charge)
+            {
+                if (name == VoidMoveset.ChargeName)
+                    VoidMoveset.ChargeStarted();
                 Fire();
+            }
         }
 
         private void LateUpdate()
