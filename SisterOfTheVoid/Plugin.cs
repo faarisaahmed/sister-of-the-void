@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.3.0")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.3.1")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -61,6 +61,7 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> DashCarry;
         internal static ConfigEntry<float> DashFollowWindow;
         internal static ConfigEntry<float> DashRecoil;
+        internal static ConfigEntry<float> DashRecoilLift;
         internal static ConfigEntry<BepInEx.Configuration.KeyboardShortcut> PracticeKey;
         internal static ConfigEntry<float> PogoLeniency;
         internal static ConfigEntry<float> PogoBounceDrift;
@@ -203,9 +204,13 @@ namespace SisterOfTheVoid
                 "The speed the sprint attack starts forward at. The Reaper's is 50.");
             DashRecoil = Config.Bind(
                 "Swing", "DashRecoil", 1f,
-                "How hard the follow-up throws her up and back off the enemy before the dive, " +
-                "against the Wanderer's (20 up, 30 back). It is what keeps the dive from starting " +
-                "inside the enemy; lower it and she dives from closer.");
+                "How hard the follow-up throws her back off the enemy before the dive, against " +
+                "the Wanderer's 30. It is what keeps the dive from starting inside the enemy; " +
+                "lower it and she dives from closer.");
+            DashRecoilLift = Config.Bind(
+                "Swing", "DashRecoilLift", 0.25f,
+                "How much height that throw gives her, against the Wanderer's 20. Low, so the " +
+                "dive that follows brings her back to the floor.");
             DashFollowWindow = Config.Bind(
                 "Swing", "DashFollowWindow", 0.3f,
                 "Seconds after the rising slash in which attacking again throws the dive. " +

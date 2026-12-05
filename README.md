@@ -282,9 +282,10 @@ with the swing - about half as high as the Reaper climbs (`DashRise`,
 `DashCarry`). The second is offered only if the first struck an enemy, and
 only while she is still in the air from it:
 attack again within `DashFollowWindow` (or during the rise; it is remembered)
-and she is thrown up and back off the enemy (`DashRecoil`), then down at it
-needle first, the way the Wanderer follows its own sprint attack, bouncing
-off whatever it hits. The throw back is what keeps her out of the enemy: the
+and she is thrown back off the enemy with only a little lift (`DashRecoil`,
+`DashRecoilLift`), then down at it
+needle first, the way the Wanderer follows its own sprint attack, with a
+short bounce off whatever it hits so she comes back to the floor. The throw back is what keeps her out of the enemy: the
 rise carries her onto whatever it struck, and a dive begun there starts
 inside it.
 
@@ -391,7 +392,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Bind / FedHits`, `FedTime`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `6`, `10`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: hits, seconds, bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. |
 | `Swing / LongReach`, `LongReachHeight`, `ChargeLoft`, `ChargeFps` | `7.5`, `2.2`, `1.5`, `18` | The charged attack: how far it reaches, how tall its hitbox is, how tall the whips are drawn, how fast they play. |
 | `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
-| `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil` | `true`, `0.5`, `40`, `0.3`, `1` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it. |
+| `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |
 | `Swing / PogoLeniency` | `0.35` | How far to the side a thing can be and still bounce her off the down attack. Lower is more forgiving. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |

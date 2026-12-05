@@ -350,9 +350,9 @@ namespace SisterOfTheVoid
     }
 
     /// <summary>
-    /// The dive that follows it, in the Wanderer's four beats: thrown up
-    /// and back off the enemy (Wanderer Recoil: 20 up, 30 back, slowing
-    /// x0.85 a step), a held breath (RecoilStab Antic), the throw (45
+    /// The dive that follows it, in the Wanderer's four beats: thrown
+    /// back off the enemy (Wanderer Recoil: 20 up, 30 back, slowing
+    /// x0.85 a step - here with most of the lift taken out), a held breath (RecoilStab Antic), the throw (45
     /// forward, 15 down) and the strike, which bounces her clear.
     ///
     /// The first beat is what keeps her out of the enemy. The rise carries
@@ -414,8 +414,11 @@ namespace SisterOfTheVoid
                 _damager.DamagedEnemy -= OnHit;
                 _damager.DamagedEnemy += OnHit;
             }
+            // back as the Wanderer goes, but barely up: she is already in the
+            // air from the rise, and the dive is meant to put her back down
             float k = Mathf.Max(0f, Plugin.DashRecoil.Value);
-            _body.linearVelocity = new Vector2(-Facing() * 30f * k, 20f * k);
+            float lift = Mathf.Max(0f, Plugin.DashRecoilLift.Value);
+            _body.linearVelocity = new Vector2(-Facing() * 30f * k, 20f * lift);
             VoidDash.Play(_hero, VoidDash.RecoilClip, out _);
         }
 
@@ -464,7 +467,9 @@ namespace SisterOfTheVoid
                 // stop where the needle landed rather than follow it in
                 _body.linearVelocity = new Vector2(0f, _body.linearVelocity.y);
                 _hero.AffectedByGravity(true);
-                _hero.SetStartWithDashStabBounce();
+                // the short bounce, the one the game gives under a low roof:
+                // enough to lift her clear, not enough to send her back up
+                _hero.SetStartWithDownSpikeBounceShort();
                 _hero.StartDownspikeInvulnerabilityLong();
                 if (Plugin.LogSlashes.Value)
                     Plugin.Log.LogInfo("[dash] dive struck: bounce");
