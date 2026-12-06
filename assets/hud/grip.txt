@@ -1,0 +1,8 @@
+cellW=104
+cellH=132
+pivotX=52.00
+pivotY=61.00
+ppu=64
+grow=6
+loop=12
+variants=3

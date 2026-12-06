@@ -11,12 +11,12 @@ Cherry's own (the plain frame, HUD_frame_v02), so those line up with the
 game pixel for pixel; only the ornament is drawn here, in the same three
 greys and dark outline the vanilla frames use.
 
-Two sprites are written to assets/hud/:
+Two sprites are written to assets/hud/ (the masks' tendrils are tools/make_hud_masks.py):
 
   frame.png       the frame at rest - silver
-  frame_fed.png   while she is void-fed - the ornament gone black, with
-                  the thin pale rim the skin has
-  void.png        the smudge of void that sits behind each mask
+  frame_fed.png   while she is void-fed - the ornament turned to void,
+                  painted as the Witch curse's roots are: a dark mottled
+                  body in a black line
   frame.txt       pivot and scale, for the plugin
 
     python3 tools/make_hud_frame.py [--preview out.png]
@@ -182,26 +182,71 @@ def draw(size, tendrils, fed):
     return Image.fromarray(out, "RGBA").resize(size, Image.LANCZOS)
 
 
-def void_smudge(n=160, seed=7):
-    """A soft, ragged blot: what shows behind a mask while she is fed."""
+# Void, painted the way Team Cherry paint a dark thing on the HUD - the
+# Witch curse's roots: a mottled body inside a black line, a darker side
+# turned from the light and a thin lighter streak along the other. Not
+# flat black with a white line round it, which is how nothing in the game
+# is drawn.
+V_LINE = (6, 5, 9)
+V_BODY = (33, 30, 45)
+V_DEEP = (15, 13, 22)
+V_PATCH = (50, 46, 66)
+V_GLINT = (112, 107, 146)
+
+
+def draw_void(size, tendrils, seed=3, line=2.4):
+    W, H = size
+    big = (W * SS, H * SS)
+
+    def poly(im, pts, col):
+        ImageDraw.Draw(im).polygon([(x * SS, y * SS) for x, y in pts], fill=col)
+
+    mask = Image.new("L", big, 0)
+    barbs = Image.new("L", big, 0)
+    grown = Image.new("L", big, 0)
+    for t in tendrils:
+        ps = t.polys()
+        poly(mask, ps[0], 255)
+        for p in ps[1:]:
+            poly(mask, p, 255)
+            poly(barbs, p, 255)
+        # The line is a wider copy of the stroke, not the stroke grown by a
+        # fixed amount: it thins with the tendril, so a tip stays a point.
+        d = t.c[-1] - t.c[-2]
+        d = d / max(float(np.linalg.norm(d)), 1e-6)
+        c = np.concatenate([t.c, [t.c[-1] + d * line * 1.2]])
+        l, r = ribbon(c, t.w0 + 2 * line, t.w1 + line * 0.9, t.power)
+        poly(grown, np.concatenate([l, r[::-1]]), 255)
+    barbs = barbs.filter(ImageFilter.MaxFilter(int(line * 0.8 * SS) * 2 + 1))
+    grown = Image.fromarray(np.maximum(np.asarray(grown), np.asarray(barbs)), "L")
+    m = np.asarray(mask) > 127
+
+    # mottle: slow blotches of a deeper and a paler void through the body
     rng = np.random.default_rng(seed)
-    y, x = np.mgrid[0:n, 0:n].astype(np.float32)
-    c = (n - 1) / 2
-    ang = np.arctan2(y - c, x - c)
-    rad = np.hypot((x - c) / 0.78, (y - c)) / (n / 2)       # taller than wide, like a mask
-    wob = sum(rng.uniform(0.03, 0.08) * np.sin(k * ang + rng.uniform(0, 6.28)) for k in (2, 3, 5, 7))
-    # Black on a dark screen is nothing, so the blot is drawn the way the
-    # fed frame and the skin are: flat black, with a thin pale rim.
-    edge = 0.84 + wob - rad                      # > 0 inside
-    core = np.clip(edge / 0.035, 0, 1)
-    rim = np.clip((edge + 0.075) / 0.035, 0, 1) * (1 - core)
-    alpha = core + rim * 0.8
-    rgb = (np.array(VOID)[None, None] * core[..., None] + np.array(RIM)[None, None] * (rim * 0.8)[..., None]) \
-        / np.maximum(alpha, 1e-4)[..., None]
-    out = np.zeros((n, n, 4), np.uint8)
-    out[..., :3] = np.clip(rgb, 0, 255)
-    out[..., 3] = (alpha * 255).astype(np.uint8)
-    return Image.fromarray(out, "RGBA").filter(ImageFilter.GaussianBlur(0.6))
+    def blotch(cells):
+        small = rng.random((H // cells + 3, W // cells + 3)).astype(np.float32)
+        im = Image.fromarray((small * 255).astype(np.uint8), "L").resize(big, Image.BICUBIC)
+        return np.asarray(im).astype(np.float32) / 255
+    n = blotch(7) * 0.65 + blotch(3) * 0.35
+    body = np.array(V_BODY, np.float32)[None, None]
+    fill = body + (np.array(V_DEEP, np.float32) - body) * np.clip((n - 0.52) / 0.14, 0, 1)[..., None]
+    fill = fill + (np.array(V_PATCH, np.float32) - fill) * np.clip((0.40 - n) / 0.12, 0, 1)[..., None]
+    fill = Image.fromarray(np.clip(fill, 0, 255).astype(np.uint8), "RGB")
+    shade = Image.new("L", big, 0)
+    glint = Image.new("L", big, 0)
+    for t in tendrils:
+        poly(shade, t.shade(), 255)
+        poly(glint, t.glint(), 255)
+    shade = shade.filter(ImageFilter.GaussianBlur(SS * 0.6))
+    glint = glint.filter(ImageFilter.GaussianBlur(SS * 0.45))
+    fill.paste(Image.new("RGB", big, V_DEEP), (0, 0), shade.point(lambda v: int(v * 0.8)))
+    fill.paste(Image.new("RGB", big, V_GLINT), (0, 0), glint.point(lambda v: int(v * 0.85)))
+
+    out = np.zeros((big[1], big[0], 4), np.uint8)
+    out[np.asarray(grown) > 127] = V_LINE + (255,)
+    fa = np.asarray(fill)
+    out[m, :3] = fa[m]
+    return Image.fromarray(out, "RGBA").resize(size, Image.LANCZOS)
 
 
 def build(preview=None):
@@ -216,10 +261,9 @@ def build(preview=None):
     os.makedirs(OUT, exist_ok=True)
     made = {}
     for name, fed in (("frame", False), ("frame_fed", True)):
-        im = draw((W, H), tendrils, fed)
+        im = draw_void((W, H), tendrils, seed=5, line=2.3) if fed else draw((W, H), tendrils, fed)
         im.alpha_composite(base, (PAD_L, PAD_T))          # the spool sits on top of its ornament
         im.save(os.path.join(OUT, name + ".png")); made[name] = im
-    void_smudge().save(os.path.join(OUT, "void.png"))
     with open(os.path.join(OUT, "frame.txt"), "w") as f:
         f.write(f"pivotX={px + PAD_L:.2f}\npivotY={H - (py + PAD_T):.2f}\nppu={ppu:.0f}\n"
                 f"discX={cx:.2f}\ndiscY={H - cy:.2f}\n")

@@ -19,8 +19,12 @@ namespace SisterOfTheVoid
     ///
     /// The frame also carries the crest's state, the way the Wanderer's harp
     /// strings or the Hunter's crescent do. While she is void-fed the coils
-    /// go black, a little void shows behind each full mask, and motes drift
-    /// up past them - fainter as the charged hits are spent.
+    /// turn to void, and void takes hold of her masks the way the Witch's
+    /// curse does in the vanilla HUD (HUD_health_cursed_full, a root winding
+    /// round each mask): thorned tendrils creep out from behind every full
+    /// mask, hook over its edge and keep shifting their grip, the mask
+    /// itself goes a shade darker, and beads of void hang about it. All of
+    /// it thins as the charged hits are spent.
     /// </summary>
     internal static class VoidHud
     {
@@ -28,7 +32,9 @@ namespace SisterOfTheVoid
         private const float PlainHeight = 1.484f;       // the plain frame at rest, world units
 
         private static bool _loadTried;
-        private static Sprite _rest, _fed, _smudge;
+        private static Sprite _rest, _fed;
+        private static Sprite[][] _grip;                 // [variant][frame]: grow frames, then loop frames
+        private static int _gripGrow, _gripLoop;
         private static Vector2 _disc;                    // spool centre, from the frame's origin
 
         private static BindOrbHudFrame _frame;
@@ -37,8 +43,15 @@ namespace SisterOfTheVoid
         private static SpriteRenderer _overlay;
         private static Transform _health;
         private static ParticleSystem _motes;
-        private static readonly List<SpriteRenderer> _smudges = new List<SpriteRenderer>();
+        private static readonly List<SpriteRenderer> _grips = new List<SpriteRenderer>();
+        private static readonly List<float> _hold = new List<float>();
         private static readonly List<Transform> _masks = new List<Transform>();
+        private static readonly List<tk2dSprite> _maskSprites = new List<tk2dSprite>();
+        private static bool _tinted;
+
+        // What a held mask is tinted towards: a shade darker, a little cold.
+        private static readonly Color HeldTint = new Color(0.85f, 0.84f, 0.91f, 1f);
+        private const float GripFps = 9f;
         private static Material _spriteMaterial;
 
         private static float _nextLook, _blend, _debt, _pulse;
@@ -53,18 +66,7 @@ namespace SisterOfTheVoid
                 return _rest != null;
             _loadTried = true;
 
-            var meta = new Dictionary<string, float>();
-            string txt = Path.Combine(Dir, "frame.txt");
-            if (File.Exists(txt))
-            {
-                foreach (string line in File.ReadAllLines(txt))
-                {
-                    int eq = line.IndexOf('=');
-                    if (eq > 0 && float.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Float,
-                            CultureInfo.InvariantCulture, out float v))
-                        meta[line.Substring(0, eq).Trim()] = v;
-                }
-            }
+            Dictionary<string, float> meta = Meta("frame.txt");
             if (!meta.TryGetValue("pivotX", out float px) || !meta.TryGetValue("pivotY", out float py)
                 || !meta.TryGetValue("ppu", out float ppu))
             {
@@ -73,10 +75,70 @@ namespace SisterOfTheVoid
             }
             _rest = LoadSprite("frame.png", px, py, ppu);
             _fed = LoadSprite("frame_fed.png", px, py, ppu) ?? _rest;
-            _smudge = LoadSprite("void.png", -1f, -1f, 100f);
+            LoadGrip();
             if (meta.TryGetValue("discX", out float dx) && meta.TryGetValue("discY", out float dy))
                 _disc = new Vector2((dx - px) / ppu, (dy - py) / ppu);
             return _rest != null;
+        }
+
+        private static Dictionary<string, float> Meta(string file)
+        {
+            var meta = new Dictionary<string, float>();
+            string txt = Path.Combine(Dir, file);
+            if (!File.Exists(txt))
+                return meta;
+            foreach (string line in File.ReadAllLines(txt))
+            {
+                int eq = line.IndexOf('=');
+                if (eq > 0 && float.TryParse(line.Substring(eq + 1).Trim(), NumberStyles.Float,
+                        CultureInfo.InvariantCulture, out float v))
+                    meta[line.Substring(0, eq).Trim()] = v;
+            }
+            return meta;
+        }
+
+        /// <summary>The tendrils that take hold of the masks: a sheet of rows, one per variant.</summary>
+        private static void LoadGrip()
+        {
+            Dictionary<string, float> m = Meta("grip.txt");
+            string path = Path.Combine(Dir, "grip.png");
+            if (!File.Exists(path) || !m.TryGetValue("cellW", out float cw) || !m.TryGetValue("cellH", out float ch)
+                || !m.TryGetValue("pivotX", out float px) || !m.TryGetValue("pivotY", out float py)
+                || !m.TryGetValue("ppu", out float ppu) || !m.TryGetValue("grow", out float grow)
+                || !m.TryGetValue("loop", out float loop) || !m.TryGetValue("variants", out float variants))
+            {
+                Plugin.Log.LogWarning($"No mask tendrils at {Dir}. Build them with tools/make_hud_masks.py.");
+                return;
+            }
+            var tex = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "SisterOfTheVoid_hud_grip",
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            if (!tex.LoadImage(File.ReadAllBytes(path)))
+                return;
+            _gripGrow = (int)grow;
+            _gripLoop = (int)loop;
+            int per = _gripGrow + _gripLoop, rows = (int)variants;
+            if (per <= 0 || rows <= 0 || tex.width < per * (int)cw || tex.height < rows * (int)ch)
+                return;
+            var pivot = new Vector2(px / cw, py / ch);
+            var grip = new Sprite[rows][];
+            for (int v = 0; v < rows; v++)
+            {
+                grip[v] = new Sprite[per];
+                for (int f = 0; f < per; f++)
+                {
+                    // rows are counted from the top of the sheet, textures from the bottom
+                    var rect = new Rect(f * cw, tex.height - (v + 1) * ch, cw, ch);
+                    Sprite sp = Sprite.Create(tex, rect, pivot, ppu, 0, SpriteMeshType.FullRect);
+                    sp.hideFlags = HideFlags.HideAndDontSave;
+                    grip[v][f] = sp;
+                }
+            }
+            _grip = grip;
         }
 
         /// <summary>Pivot in pixels from the bottom-left; negative for centred.</summary>
@@ -143,7 +205,8 @@ namespace SisterOfTheVoid
 
             // Bind Orb / Spool / Thread / Hud Canvas, and the masks beside it
             _health = null;
-            _smudges.Clear();
+            _grips.Clear();
+            _hold.Clear();
             _motes = null;
             for (Transform t = _frame.transform.parent; t != null && _health == null; t = t.parent)
                 _health = t.Find("Health");
@@ -226,7 +289,7 @@ namespace SisterOfTheVoid
         private static void Masks(bool fed)
         {
             _blend = Mathf.MoveTowards(_blend, fed ? 1f : 0f, Time.unscaledDeltaTime / (fed ? 0.25f : 0.5f));
-            if (_health == null || (_blend <= 0f && !AnySmudge()))
+            if (_health == null || (_blend <= 0f && !_tinted && !AnyGrip()))
                 return;
 
             _masks.Clear();
@@ -237,46 +300,88 @@ namespace SisterOfTheVoid
                     _masks.Add(child);
             }
             _masks.Sort((a, b) => a.localPosition.x.CompareTo(b.localPosition.x));
+            _maskSprites.Clear();
+            foreach (Transform m in _masks)
+                _maskSprites.Add(m.GetComponent<tk2dSprite>());
             PlayerData pd = PlayerData.instance;
             int full = pd != null ? Mathf.Clamp(pd.health, 0, _masks.Count) : 0;
             float left = VoidState.FedLeft;
-            float strength = _blend * Mathf.Lerp(0.45f, 1f, left);
 
-            while (_smudges.Count < _masks.Count)
-                _smudges.Add(NewSmudge());
-            for (int i = 0; i < _smudges.Count; i++)
+            // a shade darker, and back
+            _tinted = false;
+            for (int i = 0; i < _masks.Count; i++)
             {
-                SpriteRenderer r = _smudges[i];
+                tk2dSprite sp = _maskSprites[i];
+                Color now = sp.color;
+                Color want = i < full ? Color.Lerp(Color.white, HeldTint, _blend) : Color.white;
+                want.a = now.a;
+                if (Mathf.Abs(now.r - want.r) > 0.003f || Mathf.Abs(now.g - want.g) > 0.003f
+                    || Mathf.Abs(now.b - want.b) > 0.003f)
+                    sp.color = want;
+                if (want.r < 0.999f)
+                    _tinted = true;
+            }
+
+            // the tendrils: out from behind each full mask, and back when
+            // the charge is spent or the mask is lost
+            while (_grips.Count < _masks.Count)
+            {
+                _grips.Add(NewGrip());
+                _hold.Add(0f);
+            }
+            for (int i = 0; i < _grips.Count; i++)
+            {
+                SpriteRenderer r = _grips[i];
                 if (r == null)
                     continue;
-                bool show = i < full && strength > 0.01f && _smudge != null;
+                bool held = fed && i < full && i < _masks.Count && _grip != null;
+                _hold[i] = Mathf.MoveTowards(_hold[i], held ? 1f : 0f,
+                    Time.unscaledDeltaTime / (held ? 0.5f : 0.22f));
+                Renderer maskRenderer = i < _masks.Count ? _masks[i].GetComponent<Renderer>() : null;
+                bool show = _hold[i] > 0.01f && _grip != null && maskRenderer != null && maskRenderer.enabled;
                 if (r.enabled != show)
                     r.enabled = show;
                 if (!show)
                     continue;
+
+                Sprite[] frames = _grip[i % _grip.Length];
+                int f = _hold[i] < 1f
+                    ? Mathf.Clamp((int)(_hold[i] * _gripGrow), 0, _gripGrow - 1)
+                    : _gripGrow + (int)Mathf.Repeat(Time.unscaledTime * GripFps + i * 5, _gripLoop);
+                if (r.sprite != frames[f])
+                    r.sprite = frames[f];
                 Transform m = _masks[i];
-                float t = Time.unscaledTime * 1.7f + i * 1.9f;
-                r.transform.localPosition = m.localPosition + new Vector3(0.02f * Mathf.Sin(t * 0.8f), 0.08f, 0.03f);
-                r.transform.localRotation = Quaternion.Euler(0f, 0f, 9f * Mathf.Sin(t * 0.6f) + i * 47f);
-                float s = 0.74f * (1f + 0.07f * Mathf.Sin(t));
-                r.transform.localScale = new Vector3(s, s, 1f);
-                r.color = new Color(1f, 1f, 1f, 0.9f * strength);
+                r.transform.localPosition = m.localPosition + new Vector3(0f, 0f, -0.02f);
+                r.transform.localRotation = m.localRotation;
+                r.transform.localScale = m.localScale;
+                r.sortingLayerID = maskRenderer.sortingLayerID;
+                r.sortingOrder = maskRenderer.sortingOrder + 1;
+                r.color = new Color(1f, 1f, 1f, _maskSprites[i].color.a);
             }
 
             if (!fed || full == 0 || !EnsureMotes())
                 return;
-            _debt += Time.unscaledDeltaTime * full * 1.5f * Mathf.Lerp(0.4f, 1f, left);
+            // beads of void hanging about the held masks: born on a ring
+            // round one, drifting a little way round it and up
+            _debt += Time.unscaledDeltaTime * full * 2.4f * Mathf.Lerp(0.45f, 1f, left);
             while (_debt >= 1f)
             {
                 _debt -= 1f;
                 Transform m = _masks[Random.Range(0, full)];
-                Vector3 at = m.localPosition + new Vector3(Random.Range(-0.36f, 0.36f), Random.Range(-0.45f, 0.45f), -0.1f);
+                float k = m.localScale.x;
+                float a = Random.Range(0f, Mathf.PI * 2f);
+                var away = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
+                var round = new Vector3(-away.y, away.x, 0f) * (Random.value < 0.5f ? 1f : -1f);
+                // the mask is taller than wide, and sits a little above its origin
+                Vector3 at = m.localPosition + new Vector3(away.x * 0.52f * k, (0.08f + away.y * 0.74f) * k, -0.1f)
+                             + away * Random.Range(-0.04f, 0.10f);
                 var p = new ParticleSystem.EmitParams
                 {
                     position = at,
-                    velocity = new Vector3(Random.Range(-0.12f, 0.12f), Random.Range(0.18f, 0.55f), 0f),
-                    startSize = Random.Range(0.07f, 0.14f),
-                    startLifetime = Random.Range(0.7f, 1.2f),
+                    velocity = round * Random.Range(0.05f, 0.16f) + away * Random.Range(0.02f, 0.10f)
+                               + new Vector3(0f, Random.Range(0.05f, 0.2f), 0f),
+                    startSize = Random.Range(0.05f, 0.11f),
+                    startLifetime = Random.Range(0.8f, 1.5f),
                     startColor = Color.white,
                 };
                 _motes.Emit(p, 1);
@@ -314,23 +419,22 @@ namespace SisterOfTheVoid
             return tex;
         }
 
-        private static bool AnySmudge()
+        private static bool AnyGrip()
         {
-            foreach (SpriteRenderer r in _smudges)
+            foreach (SpriteRenderer r in _grips)
                 if (r != null && r.enabled)
                     return true;
             return false;
         }
 
-        private static SpriteRenderer NewSmudge()
+        private static SpriteRenderer NewGrip()
         {
-            var go = new GameObject("Void Behind Mask") { layer = _health.gameObject.layer };
+            var go = new GameObject("Void On Mask") { layer = _health.gameObject.layer };
             go.transform.SetParent(_health, worldPositionStays: false);
             var r = go.AddComponent<SpriteRenderer>();
-            r.sprite = _smudge;
             r.sharedMaterial = SpriteMaterial();
             r.sortingLayerID = _frameRenderer.sortingLayerID;
-            r.sortingOrder = _frameRenderer.sortingOrder;
+            r.sortingOrder = _frameRenderer.sortingOrder + 1;
             r.enabled = false;
             return r;
         }
@@ -365,7 +469,7 @@ namespace SisterOfTheVoid
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
             renderer.material = new Material(mat) { mainTexture = RimmedDot(), hideFlags = HideFlags.HideAndDontSave };
             renderer.sortingLayerID = _frameRenderer.sortingLayerID;
-            renderer.sortingOrder = _frameRenderer.sortingOrder + 1;
+            renderer.sortingOrder = _frameRenderer.sortingOrder + 2;
             ps.Play();
             _motes = ps;
             return true;

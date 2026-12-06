@@ -163,9 +163,8 @@ tendrils are not black-thread attacks and are not affected.)
 
 **Void-fed.** A finished bind charges her: six needle hits or ten seconds,
 whichever runs out first. Fed, she swings 12% faster, reaches 10% further, and
-hits harder. In the HUD the coils round the spool turn black, a little void
-shows behind each full mask and motes drift up past them, fading as the charge
-runs down.
+hits harder. In the HUD the coils round the spool turn to void and tendrils
+take hold of her masks - see The HUD.
 
 **A needle turned on the void.** Needle damage, as a multiplier:
 
@@ -192,6 +191,24 @@ plain frame. While this crest is on, the plain frame is kept from drawing and
 the crest's own is drawn exactly over it: thorned void coils clutching the
 spool (`tools/make_hud_frame.py`, built on the game's own spool and spike so
 it lines up pixel for pixel). The bind light, silk and masks are the game's.
+
+**Void-fed.** The frame carries the crest's state, as the Wanderer's harp
+strings and the Hunter's crescent do. The vanilla precedent for void on the
+HUD is the Witch crest's curse, where a thick mottled root in a black outline
+winds round the spool and creeps out from behind each mask
+(`HUD_Frame_Cursed`, `HUD_health_cursed_full`). This is drawn the same way,
+in void:
+
+- the coils round the spool turn to void - a dark mottled body inside a black
+  line, with a darker side and a thin lighter streak, not flat black;
+- thorned tendrils creep out from behind every full mask, hook a claw over
+  its edge and keep shifting their grip (`tools/make_hud_masks.py`: three
+  arrangements, six frames of creeping out and a twelve-frame loop, cut to
+  the silhouette of the game's own mask sprite so they pass behind it);
+- each held mask goes a shade darker;
+- beads of void hang about the held masks, thinning as the charge is spent.
+
+When the charge runs out, or a mask is lost, its tendrils draw back.
 
 ### How it attaches
 
@@ -388,6 +405,7 @@ Needs the .NET SDK. `Directory.Build.props` points at the game; override it with
 ```sh
 python3 tools/make_crest_art.py          # regenerate assets/ (needs pillow, numpy, scipy)
 python3 tools/make_hud_frame.py          # the HUD frame (reads the game's HUD atlas)
+python3 tools/make_hud_masks.py          # the tendrils on the masks (same atlas)
 python3 tools/make_sister_skin.py        # the skin pack, into <game>/Packs/VoidSister (a built copy is in skin/)
 python3 tools/make_void_fx.py "<.../Hollow Knight_Data>"   # the tendril sheets (needs UnityPy and Hollow Knight)
 dotnet build SisterOfTheVoid -c Release  # builds and copies into BepInEx/plugins/
