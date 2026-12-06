@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.5.0")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.5.1")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {

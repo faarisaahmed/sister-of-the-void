@@ -5,8 +5,8 @@ The vanilla precedent is the Witch crest's curse: a thick mottled root, in
 a black outline, that creeps out from behind each mask and winds round it
 (HUD_health_cursed_full). These are the same idea in void: two or three
 thorned tendrils per mask that come out from behind it, hook over its edge
-and rest their tips on its face - painted the way that root is, dark
-mottled body inside a black line, not flat black.
+and rest their tips on its face - but pitch black, where that root is
+grey, with only a streak of sheen to show a tendril's roundness.
 
 They are drawn over Team Cherry's own mask sprite (idle_v02), so where a
 tendril is meant to be behind the mask it is cut to the mask's real
@@ -42,6 +42,44 @@ def mask_sprite():
             p = sd["positions"]; t = sd["texelSize"]["x"]
             return im, (-p[0]["x"] / t, p[2]["y"] / t), 1.0 / t
     raise SystemExit("mask sprite not found")
+
+
+CENTRE = (28.0, 47.0)        # about the middle of the mask sprite (56 x 84)
+THICK = 1.32                 # on the widths below
+TIGHT = 0.5                  # how much of a tendril's swing outside the mask's edge is kept
+
+
+class Outline:
+    """The mask's own edge, as a distance from its middle at every bearing."""
+
+    def __init__(self, alpha):
+        self.r = np.zeros(720)
+        h, w = alpha.shape
+        for k in range(720):
+            b = math.radians(k / 2)
+            dx, dy = math.sin(b), -math.cos(b)
+            d = 0.0
+            while True:
+                x, y = int(round(CENTRE[0] + dx * (d + 0.25))), int(round(CENTRE[1] + dy * (d + 0.25)))
+                if not (0 <= x < w and 0 <= y < h) or alpha[y, x] < 0.5:
+                    break
+                d += 0.25
+            self.r[k] = d
+        k = np.arange(-10, 11)
+        ker = np.exp(-(k / 5.0) ** 2); ker /= ker.sum()
+        self.r = np.convolve(np.concatenate([self.r[-10:], self.r, self.r[:10]]), ker, "valid")
+
+    def tighten(self, p):
+        """Pull a point that lies outside the mask in towards its edge."""
+        dx, dy = p[0] - CENTRE[0], p[1] - CENTRE[1]
+        d = math.hypot(dx, dy)
+        if d < 1e-6:
+            return p
+        r = self.r[int(round(math.degrees(math.atan2(dx, -dy)) * 2)) % 720]
+        if d <= r:
+            return p
+        k = (r + (d - r) * TIGHT) / d
+        return (CENTRE[0] + dx * k, CENTRE[1] + dy * k)
 
 
 # Each tendril: bezier segments in mask pixels (x right, y down, the mask
@@ -87,13 +125,14 @@ def variants():
     return [A, mirrored(A), C]
 
 
-def build_tendril(spec, phase, grow):
+def build_tendril(spec, outline, phase, grow):
     """-> (whole Tendril, the part of it that is behind the mask) at this moment."""
     segs = []
     n = sum(len(s) for s in spec["segs"]); k = 0
     for s in spec["segs"]:
         pts = []
         for p in s:
+            p = outline.tighten(p)
             # the root holds still; the tip wanders most
             a = (k / (n - 1)) ** 1.6 * spec["sway"]
             pts.append((p[0] + PAD + a * math.sin(phase + spec["ph"] + k * 0.5),
@@ -107,16 +146,17 @@ def build_tendril(spec, phase, grow):
     m = max(4, int(len(c) * grow))
     c = c[:m]
     barbs = [b for b in spec["barbs"] if b[0] < 0.9]
-    whole = F.Tendril(c, spec["w"], 0.6, barbs=barbs if grow > 0.6 else [], power=0.7, lit=spec["lit"])
+    w = spec["w"] * THICK
+    whole = F.Tendril(c, w, 0.6, barbs=barbs if grow > 0.6 else [], power=0.7, lit=spec["lit"])
     cut = max(3, int(len(F.path(*segs)) * spec["front"]))
-    behind = F.Tendril(c[:min(cut, m)], spec["w"], spec["w"] * 0.8, power=1.0, lit=spec["lit"]) if m > 3 else None
-    front = F.Tendril(c[min(cut, m) - 1:], spec["w"], 1.2, power=1.0, lit=spec["lit"]) if m > cut + 2 else None
+    behind = F.Tendril(c[:min(cut, m)], w, w * 0.8, power=1.0, lit=spec["lit"]) if m > 3 else None
+    front = F.Tendril(c[min(cut, m) - 1:], w, 1.2, power=1.0, lit=spec["lit"]) if m > cut + 2 else None
     return whole, behind, front
 
 
-def cell(size, specs, mask_alpha, phase, grow, seed):
+def cell(size, specs, outline, mask_alpha, phase, grow, seed):
     W, H = size
-    built = [build_tendril(s, phase, grow) for s in specs]
+    built = [build_tendril(s, outline, phase, grow) for s in specs]
     img = F.draw_void(size, [b[0] for b in built], seed=seed)
     # what is behind the mask: the first stretch of each tendril, but not
     # where its own later, front stretch crosses back over
@@ -143,6 +183,7 @@ def build(preview=None):
     W, H = mask.width + PAD * 2, mask.height + PAD * 2
     alpha = np.zeros((H, W), float)
     alpha[PAD:PAD + mask.height, PAD:PAD + mask.width] = (np.asarray(mask)[..., 3] > 128)
+    outline = Outline((np.asarray(mask)[..., 3] > 128).astype(float))
     sheet = Image.new("RGBA", (W * (GROW + LOOP), H * VARIANTS), (0, 0, 0, 0))
     for v, specs in enumerate(variants()):
         for f in range(GROW + LOOP):
@@ -152,7 +193,7 @@ def build(preview=None):
             else:
                 g = 1.0
                 ph = 2 * math.pi * (f - GROW) / LOOP
-            sheet.alpha_composite(cell((W, H), specs, alpha, ph, g, seed=11 + v), (W * f, H * v))
+            sheet.alpha_composite(cell((W, H), specs, outline, alpha, ph, g, seed=11 + v), (W * f, H * v))
     os.makedirs(F.OUT, exist_ok=True)
     sheet.save(os.path.join(F.OUT, "grip.png"))
     with open(os.path.join(F.OUT, "grip.txt"), "w") as fh:

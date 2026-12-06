@@ -193,22 +193,25 @@ spool (`tools/make_hud_frame.py`, built on the game's own spool and spike so
 it lines up pixel for pixel). The bind light, silk and masks are the game's.
 
 **Void-fed.** The frame carries the crest's state, as the Wanderer's harp
-strings and the Hunter's crescent do. The vanilla precedent for void on the
-HUD is the Witch crest's curse, where a thick mottled root in a black outline
-winds round the spool and creeps out from behind each mask
-(`HUD_Frame_Cursed`, `HUD_health_cursed_full`). This is drawn the same way,
-in void:
+strings and the Hunter's crescent do. The vanilla precedent for something
+taking hold of the HUD is the Witch crest's curse, where a thick root winds
+round the spool and creeps out from behind each mask (`HUD_Frame_Cursed`,
+`HUD_health_cursed_full`). This is the same idea in void:
 
-- the coils round the spool turn to void - a dark mottled body inside a black
-  line, with a darker side and a thin lighter streak, not flat black;
-- thorned tendrils creep out from behind every full mask, hook a claw over
-  its edge and keep shifting their grip (`tools/make_hud_masks.py`: three
-  arrangements, six frames of creeping out and a twelve-frame loop, cut to
-  the silhouette of the game's own mask sprite so they pass behind it);
+- the coils round the spool turn pitch black;
+- thick, thorned, pitch-black tendrils creep out from behind every full mask,
+  hug its edge, hook a claw over onto its face and keep shifting their grip
+  (`tools/make_hud_masks.py`: three arrangements, six frames of creeping out
+  and a twelve-frame loop, cut to the silhouette of the game's own mask sprite
+  so they pass behind it);
 - each held mask goes a shade darker;
 - beads of void hang about the held masks, thinning as the charge is spent.
 
-When the charge runs out, or a mask is lost, its tendrils draw back.
+Black cannot be seen against the dark the HUD usually sits over, so all of it
+carries a thin, dim, cold light along its edge - a soft glow, not a drawn
+line. When the charge runs out its tendrils draw back; a mask that is lost
+drops its tendrils with it. Something worn over a mask, like the Fractured
+Mask's skull, sits on top of the tendrils holding the mask beneath.
 
 ### How it attaches
 

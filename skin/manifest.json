@@ -1,7 +1,7 @@
 {
     "name": "VoidSister",
     "description": "Hornet as the void took Lace: a flat black skin with white eyes and a thin pale rim. Pairs with the Sister of the Void crest.",
-    "version_number": "0.5.0",
+    "version_number": "0.5.1",
     "dependencies": [
         "silksong_modding-BepInExPack_Silksong-1.0.3",
         "SilksongSkinCreators-Stitchwork-0.8.6"

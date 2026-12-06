@@ -15,8 +15,7 @@ Two sprites are written to assets/hud/ (the masks' tendrils are tools/make_hud_m
 
   frame.png       the frame at rest - silver
   frame_fed.png   while she is void-fed - the ornament turned to void,
-                  painted as the Witch curse's roots are: a dark mottled
-                  body in a black line
+                  pitch black, with only a streak of sheen
   frame.txt       pivot and scale, for the plugin
 
     python3 tools/make_hud_frame.py [--preview out.png]
@@ -182,16 +181,21 @@ def draw(size, tendrils, fed):
     return Image.fromarray(out, "RGBA").resize(size, Image.LANCZOS)
 
 
-# Void, painted the way Team Cherry paint a dark thing on the HUD - the
-# Witch curse's roots: a mottled body inside a black line, a darker side
-# turned from the light and a thin lighter streak along the other. Not
-# flat black with a white line round it, which is how nothing in the game
-# is drawn.
-V_LINE = (6, 5, 9)
-V_BODY = (33, 30, 45)
-V_DEEP = (15, 13, 22)
-V_PATCH = (50, 46, 66)
-V_GLINT = (112, 107, 146)
+# Void, built the way Team Cherry paint a dark thing on the HUD - the Witch
+# curse's roots: a body inside a black line, with a streak of sheen along
+# the lit side - but pitch black, where those roots are grey. The sheen is
+# only just there: enough to show a tendril's roundness against a dark
+# screen, not enough to stop it being black.
+V_LINE = (3, 3, 5)
+V_BODY = (7, 6, 10)
+V_DEEP = (3, 3, 5)
+V_PATCH = (13, 12, 18)
+V_GLINT = (52, 49, 68)
+# Black cannot be seen on the dark the HUD usually sits over (in game the
+# first, unrimmed version simply vanished), so the void carries a thin
+# cold light at its edge - soft, and dimmer than a drawn line.
+V_RIM = (150, 146, 196)
+V_RIM_ALPHA = 0.62
 
 
 def draw_void(size, tendrils, seed=3, line=2.4):
@@ -240,13 +244,19 @@ def draw_void(size, tendrils, seed=3, line=2.4):
     shade = shade.filter(ImageFilter.GaussianBlur(SS * 0.6))
     glint = glint.filter(ImageFilter.GaussianBlur(SS * 0.45))
     fill.paste(Image.new("RGB", big, V_DEEP), (0, 0), shade.point(lambda v: int(v * 0.8)))
-    fill.paste(Image.new("RGB", big, V_GLINT), (0, 0), glint.point(lambda v: int(v * 0.85)))
+    fill.paste(Image.new("RGB", big, V_GLINT), (0, 0), glint.point(lambda v: int(v * 0.7)))
 
     out = np.zeros((big[1], big[0], 4), np.uint8)
     out[np.asarray(grown) > 127] = V_LINE + (255,)
     fa = np.asarray(fill)
     out[m, :3] = fa[m]
-    return Image.fromarray(out, "RGBA").resize(size, Image.LANCZOS)
+    img = Image.fromarray(out, "RGBA").resize(size, Image.LANCZOS)
+    a = img.getchannel("A")
+    halo = a.filter(ImageFilter.MaxFilter(3)).filter(ImageFilter.GaussianBlur(0.9))
+    rim = Image.new("RGBA", size, V_RIM + (0,))
+    rim.putalpha(halo.point(lambda v: int(min(255, v * 1.25) * V_RIM_ALPHA)))
+    rim.alpha_composite(img)
+    return rim
 
 
 def build(preview=None):

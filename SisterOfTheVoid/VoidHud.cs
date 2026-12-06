@@ -300,9 +300,16 @@ namespace SisterOfTheVoid
                     _masks.Add(child);
             }
             _masks.Sort((a, b) => a.localPosition.x.CompareTo(b.localPosition.x));
+            // What is seen of a mask is its "Idle" child, a tenth of a unit
+            // in front of it; the mask's own sprite only plays it appearing
+            // and breaking.
             _maskSprites.Clear();
             foreach (Transform m in _masks)
-                _maskSprites.Add(m.GetComponent<tk2dSprite>());
+            {
+                Transform idle = m.Find("Idle");
+                tk2dSprite face = idle != null && idle.gameObject.activeInHierarchy ? idle.GetComponent<tk2dSprite>() : null;
+                _maskSprites.Add(face);
+            }
             PlayerData pd = PlayerData.instance;
             int full = pd != null ? Mathf.Clamp(pd.health, 0, _masks.Count) : 0;
             float left = VoidState.FedLeft;
@@ -312,6 +319,8 @@ namespace SisterOfTheVoid
             for (int i = 0; i < _masks.Count; i++)
             {
                 tk2dSprite sp = _maskSprites[i];
+                if (sp == null)
+                    continue;
                 Color now = sp.color;
                 Color want = i < full ? Color.Lerp(Color.white, HeldTint, _blend) : Color.white;
                 want.a = now.a;
@@ -334,11 +343,13 @@ namespace SisterOfTheVoid
                 SpriteRenderer r = _grips[i];
                 if (r == null)
                     continue;
-                bool held = fed && i < full && i < _masks.Count && _grip != null;
+                tk2dSprite face = i < _masks.Count ? _maskSprites[i] : null;
+                Renderer maskRenderer = face != null ? face.GetComponent<Renderer>() : null;
+                bool there = maskRenderer != null && maskRenderer.enabled;
+                bool held = fed && i < full && there && _grip != null;
                 _hold[i] = Mathf.MoveTowards(_hold[i], held ? 1f : 0f,
                     Time.unscaledDeltaTime / (held ? 0.5f : 0.22f));
-                Renderer maskRenderer = i < _masks.Count ? _masks[i].GetComponent<Renderer>() : null;
-                bool show = _hold[i] > 0.01f && _grip != null && maskRenderer != null && maskRenderer.enabled;
+                bool show = _hold[i] > 0.01f && _grip != null && there;
                 if (r.enabled != show)
                     r.enabled = show;
                 if (!show)
@@ -351,19 +362,29 @@ namespace SisterOfTheVoid
                 if (r.sprite != frames[f])
                     r.sprite = frames[f];
                 Transform m = _masks[i];
-                r.transform.localPosition = m.localPosition + new Vector3(0f, 0f, -0.02f);
+                r.transform.localPosition = m.localPosition + new Vector3(0f, 0f, -0.16f);
                 r.transform.localRotation = m.localRotation;
                 r.transform.localScale = m.localScale;
+                // Something worn over a mask - the Fractured Mask's skull -
+                // sits a tenth of a unit in front of its face. The tendrils
+                // go between the two, holding the mask under it.
+                bool covered = false;
+                foreach (Transform over in m)
+                {
+                    if (over.localPosition.z < -0.16f && over.localPosition.z > -1f && over.gameObject.activeInHierarchy
+                        && over.GetComponent<Renderer>() is Renderer cover && cover.enabled)
+                        covered = true;
+                }
                 r.sortingLayerID = maskRenderer.sortingLayerID;
-                r.sortingOrder = maskRenderer.sortingOrder + 1;
-                r.color = new Color(1f, 1f, 1f, _maskSprites[i].color.a);
+                r.sortingOrder = maskRenderer.sortingOrder + (covered ? 0 : 1);
+                r.color = new Color(1f, 1f, 1f, face.color.a);
             }
 
             if (!fed || full == 0 || !EnsureMotes())
                 return;
             // beads of void hanging about the held masks: born on a ring
             // round one, drifting a little way round it and up
-            _debt += Time.unscaledDeltaTime * full * 2.4f * Mathf.Lerp(0.45f, 1f, left);
+            _debt += Time.unscaledDeltaTime * full * 3.6f * Mathf.Lerp(0.45f, 1f, left);
             while (_debt >= 1f)
             {
                 _debt -= 1f;
@@ -373,15 +394,15 @@ namespace SisterOfTheVoid
                 var away = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f);
                 var round = new Vector3(-away.y, away.x, 0f) * (Random.value < 0.5f ? 1f : -1f);
                 // the mask is taller than wide, and sits a little above its origin
-                Vector3 at = m.localPosition + new Vector3(away.x * 0.52f * k, (0.08f + away.y * 0.74f) * k, -0.1f)
-                             + away * Random.Range(-0.04f, 0.10f);
+                Vector3 at = m.localPosition + new Vector3(away.x * 0.52f * k, (0.08f + away.y * 0.74f) * k, -0.2f)
+                             + away * Random.Range(-0.10f, 0.12f);
                 var p = new ParticleSystem.EmitParams
                 {
                     position = at,
-                    velocity = round * Random.Range(0.05f, 0.16f) + away * Random.Range(0.02f, 0.10f)
-                               + new Vector3(0f, Random.Range(0.05f, 0.2f), 0f),
-                    startSize = Random.Range(0.05f, 0.11f),
-                    startLifetime = Random.Range(0.8f, 1.5f),
+                    velocity = round * Random.Range(0.06f, 0.18f) + away * Random.Range(0f, 0.06f)
+                               + new Vector3(0f, Random.Range(0.02f, 0.09f), 0f),
+                    startSize = Random.Range(0.08f, 0.16f),
+                    startLifetime = Random.Range(0.9f, 1.7f),
                     startColor = Color.white,
                 };
                 _motes.Emit(p, 1);
@@ -402,16 +423,19 @@ namespace SisterOfTheVoid
                 hideFlags = HideFlags.HideAndDontSave,
             };
             var px = new Color32[n * n];
-            float c = (n - 1) / 2f, r = n / 2f - 1.5f, core = r - 4.5f;
+            // the rim is a quarter of the bead: at the four or five pixels a
+            // bead is on screen anything thinner is lost, and anything
+            // thicker makes it a bubble
+            float c = (n - 1) / 2f, r = n / 2f - 1.5f, core = r * 0.74f;
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)
                 {
                     float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
                     float a = Mathf.Clamp01(r - d + 0.5f);
-                    float pale = Mathf.Clamp01(d - core + 0.5f);
-                    byte v = (byte)Mathf.Lerp(10f, 214f, pale);
-                    px[y * n + x] = new Color32(v, v, (byte)Mathf.Lerp(14f, 232f, pale), (byte)(255f * a * Mathf.Lerp(1f, 0.8f, pale)));
+                    float pale = Mathf.Clamp01((d - core) / 2f + 0.5f);
+                    px[y * n + x] = new Color32((byte)Mathf.Lerp(6f, 150f, pale), (byte)Mathf.Lerp(6f, 146f, pale),
+                        (byte)Mathf.Lerp(10f, 198f, pale), (byte)(255f * a));
                 }
             }
             tex.SetPixels32(px);
@@ -454,8 +478,12 @@ namespace SisterOfTheVoid
             main.playOnAwake = false;
             main.loop = false;
             main.simulationSpace = ParticleSystemSimulationSpace.Local;   // it rides the HUD when that slides away
+            // The HUD is drawn at 0.85. By default a particle system ignores
+            // its parents' scale, which left the beads a mask's width up and
+            // to the left of the masks they belong to.
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
             main.useUnscaledTime = true;
-            main.maxParticles = 96;
+            main.maxParticles = 200;
             main.startColor = Color.white;
             var emission = ps.emission;
             emission.enabled = false;
