@@ -53,7 +53,7 @@ namespace SisterOfTheVoid
         // The grey the game lights Lost Lace's tendrils from behind with
         // ("haze2" in her tendril prefabs is 0.54 grey at 0.67).
         private static readonly Color HazeTint = new Color(0.62f, 0.62f, 0.69f, 1f);
-        private const float HazeAlpha = 0.8f;
+        private static float HazeAlpha => 0.8f * Plugin.HudHaze.Value;
         private static Material _hazeMaterial;
         private static readonly List<SpriteRenderer> _grips = new List<SpriteRenderer>();
         private static readonly List<float> _hold = new List<float>();

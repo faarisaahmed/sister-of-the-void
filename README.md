@@ -449,6 +449,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |
 | `Swing / SwingTime`, `SwingRecovery`, `SwingCooldown`, `SlashLength`, `SlashWidth` | `0.31`, `0.11`, `0.36`, `1.09`, `0.86` | The needle swings: how long one lasts, how long she is held after it, the time between swings, and the slashes' reach and width against the Hunter's. Applies on next launch. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
+| `Visuals / HudHaze` | `0.7` | How bright the soft haze behind the HUD's void is while void-fed. It is what lets black be seen on a dark screen; `0` removes it. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |
 | `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack `skin.txt` applies to, as `author/name` from its `pack.json`. |
 

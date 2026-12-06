@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.5.2")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.5.3")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -30,6 +30,7 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> FedReach;
         internal static ConfigEntry<float> FedHaste;
         internal static ConfigEntry<bool> HudFrame;
+        internal static ConfigEntry<float> HudHaze;
         internal static ConfigEntry<float> FedTime;
         internal static ConfigEntry<float> FedDamageOther;
         internal static ConfigEntry<float> UnvoidedDamage;
@@ -128,7 +129,13 @@ namespace SisterOfTheVoid
             HudFrame = Config.Bind(
                 "Visuals", "HudFrame", true,
                 "Draw the crest's own frame round the silk spool in the HUD, and the " +
-                "void behind the masks while void-fed. Off shows the plain frame.");
+                "void on the masks while void-fed. Off shows the plain frame.");
+            HudHaze = Config.Bind(
+                "Visuals", "HudHaze", 0.7f,
+                new ConfigDescription(
+                    "How bright the soft haze behind the HUD's void is while void-fed. It is what lets " +
+                    "black be seen on a dark screen; 0 removes it, 1 is as bright as it was in 0.5.2.",
+                    new AcceptableValueRange<float>(0f, 1.5f)));
             BindSlow = Config.Bind(
                 "Bind", "BindSlow", 0.25f,
                 "How much longer than normal the bind takes, as a fraction.");
