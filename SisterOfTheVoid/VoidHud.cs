@@ -24,7 +24,9 @@ namespace SisterOfTheVoid
     /// round each mask): thorned tendrils creep out from behind every full
     /// mask, hook over its edge and keep shifting their grip, the mask
     /// itself goes a shade darker, and beads of void hang about it. All of
-    /// it thins as the charged hits are spent.
+    /// it thins as the charged hits are spent. None of it is outlined: it
+    /// is black, and seen against a soft grey haze laid behind it, which is
+    /// how the game shows Lost Lace's tendrils.
     /// </summary>
     internal static class VoidHud
     {
@@ -43,6 +45,16 @@ namespace SisterOfTheVoid
         private static SpriteRenderer _overlay;
         private static Transform _health;
         private static ParticleSystem _motes;
+        private static SpriteRenderer _hazeMasks, _hazeSpool;   // the soft light the void is seen against
+        private static Sprite _hazeSprite;
+        private static float _hazeSize = 4.77f;                // the sprite's width in units
+        private static float _hudAlpha = 1f;
+
+        // The grey the game lights Lost Lace's tendrils from behind with
+        // ("haze2" in her tendril prefabs is 0.54 grey at 0.67).
+        private static readonly Color HazeTint = new Color(0.62f, 0.62f, 0.69f, 1f);
+        private const float HazeAlpha = 0.8f;
+        private static Material _hazeMaterial;
         private static readonly List<SpriteRenderer> _grips = new List<SpriteRenderer>();
         private static readonly List<float> _hold = new List<float>();
         private static readonly List<Transform> _masks = new List<Transform>();
@@ -208,6 +220,8 @@ namespace SisterOfTheVoid
             _grips.Clear();
             _hold.Clear();
             _motes = null;
+            _hazeMasks = null;
+            _hazeSpool = null;
             for (Transform t = _frame.transform.parent; t != null && _health == null; t = t.parent)
                 _health = t.Find("Health");
             return true;
@@ -252,6 +266,8 @@ namespace SisterOfTheVoid
             if (!show)
             {
                 _wasFed = false;
+                if (_hazeSpool != null && _hazeSpool.enabled)
+                    _hazeSpool.enabled = false;
                 return;
             }
             bool fed = VoidState.Fed;
@@ -282,6 +298,102 @@ namespace SisterOfTheVoid
             // grown about the spool, not the sprite's origin; and a hair
             // behind, so the bind light still draws over the spool
             t.localPosition = new Vector3(_disc.x * (1f - s), _disc.y * (1f - s), 0.002f);
+
+            // the void coils are black: a soft light behind the spool to see them by
+            if (_hazeSpool == null && _blend > 0f)
+                _hazeSpool = NewHaze("Void Haze Spool", _frame.transform);
+            if (_hazeSpool != null)
+            {
+                bool lit = _blend > 0.005f;
+                if (_hazeSpool.enabled != lit)
+                    _hazeSpool.enabled = lit;
+                if (lit)
+                {
+                    float k = 4.3f / _hazeSize;
+                    _hazeSpool.transform.localPosition = new Vector3(_disc.x - 0.3f, _disc.y, 0.3f);
+                    _hazeSpool.transform.localScale = new Vector3(k * 1.15f, k, 1f);
+                    _hazeSpool.sortingLayerID = _frameRenderer.sortingLayerID;
+                    _hazeSpool.sortingOrder = _frameRenderer.sortingOrder - 1;
+                    _hazeSpool.color = new Color(HazeTint.r, HazeTint.g, HazeTint.b, HazeAlpha * _blend * c.a);
+                }
+            }
+        }
+
+        /// <summary>
+        /// The game's own soft light, the one it puts behind Lost Lace's
+        /// tendrils: light_effect_v02. The HUD already holds it, as the haze
+        /// behind the masks when lifeblood overflows.
+        /// </summary>
+        private static Sprite HazeSprite()
+        {
+            if (_hazeSprite != null)
+                return _hazeSprite;
+            Transform canvas = _health != null ? _health.parent : null;
+            Transform theirs = canvas != null ? canvas.Find("Blue_Health_Overblue_HUD_burst/haze2") : null;
+            SpriteRenderer sr = theirs != null ? theirs.GetComponent<SpriteRenderer>() : null;
+            if (sr != null && sr.sprite != null)
+            {
+                _hazeSprite = sr.sprite;
+                _hazeSize = _hazeSprite.bounds.size.x;
+                return _hazeSprite;
+            }
+            // not found: one of our own, the same shape
+            const int n = 128;
+            var tex = new Texture2D(n, n, TextureFormat.RGBA32, mipChain: false)
+            {
+                filterMode = FilterMode.Bilinear,
+                wrapMode = TextureWrapMode.Clamp,
+                hideFlags = HideFlags.HideAndDontSave,
+            };
+            var px = new Color32[n * n];
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - 63.5f) * (x - 63.5f) + (y - 63.5f) * (y - 63.5f)) / 63.5f;
+                    float a = Mathf.Clamp01(1f - d);
+                    px[y * n + x] = new Color32(255, 255, 255, (byte)(255f * a * a * (3f - 2f * a) * 0.8f));
+                }
+            }
+            tex.SetPixels32(px);
+            tex.Apply();
+            _hazeSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), n / 4.77f);
+            _hazeSprite.hideFlags = HideFlags.HideAndDontSave;
+            _hazeSize = 4.77f;
+            return _hazeSprite;
+        }
+
+        /// <summary>
+        /// Drawn with the game's screen blend (the Hunter's hit flash on
+        /// this same frame uses it): the haze lightens a dark screen and
+        /// leaves a bright one alone, where the void needs no help.
+        /// </summary>
+        private static Material HazeMaterial()
+        {
+            if (_hazeMaterial != null)
+                return _hazeMaterial;
+            Shader screen = null;
+            Transform flash = _frame != null ? _frame.transform.Find("Hunter v3 Extra Hit Effect") : null;
+            SpriteRenderer sr = flash != null ? flash.GetComponent<SpriteRenderer>() : null;
+            if (sr != null && sr.sharedMaterial != null)
+                screen = sr.sharedMaterial.shader;
+            if (screen == null)
+                screen = Shader.Find("Sprites/Screen");
+            if (screen == null)
+                return SpriteMaterial();
+            _hazeMaterial = new Material(screen) { hideFlags = HideFlags.HideAndDontSave };
+            return _hazeMaterial;
+        }
+
+        private static SpriteRenderer NewHaze(string name, Transform parent)
+        {
+            var go = new GameObject(name) { layer = parent.gameObject.layer };
+            go.transform.SetParent(parent, worldPositionStays: false);
+            var r = go.AddComponent<SpriteRenderer>();
+            r.sharedMaterial = HazeMaterial();
+            r.sprite = HazeSprite();
+            r.enabled = false;
+            return r;
         }
 
         // ---- the masks -----------------------------------------------------
@@ -289,7 +401,8 @@ namespace SisterOfTheVoid
         private static void Masks(bool fed)
         {
             _blend = Mathf.MoveTowards(_blend, fed ? 1f : 0f, Time.unscaledDeltaTime / (fed ? 0.25f : 0.5f));
-            if (_health == null || (_blend <= 0f && !_tinted && !AnyGrip()))
+            if (_health == null || (_blend <= 0f && !_tinted && !AnyGrip()
+                                    && (_hazeMasks == null || !_hazeMasks.enabled)))
                 return;
 
             _masks.Clear();
@@ -329,6 +442,40 @@ namespace SisterOfTheVoid
                     sp.color = want;
                 if (want.r < 0.999f)
                     _tinted = true;
+            }
+
+            // The void is black, and so, more often than not, is what the
+            // HUD lies over. The game does not outline its void to show it:
+            // it puts a soft grey light behind. One, drawn out along the
+            // row of held masks.
+            if (_hazeMasks == null)
+                _hazeMasks = NewHaze("Void Haze Masks", _health);
+            int lastHeld = -1;
+            _hudAlpha = 1f;
+            for (int i = 0; i < full; i++)
+            {
+                if (_maskSprites[i] == null)
+                    continue;
+                lastHeld = i;
+                _hudAlpha = _maskSprites[i].color.a;
+            }
+            bool hazy = _blend > 0.005f && lastHeld >= 0;
+            if (_hazeMasks.enabled != hazy)
+                _hazeMasks.enabled = hazy;
+            if (hazy)
+            {
+                Vector3 a = _masks[0].localPosition, b = _masks[lastHeld].localPosition;
+                float span = Mathf.Abs(b.x - a.x);
+                _hazeMasks.transform.localPosition = new Vector3((a.x + b.x) * 0.5f, a.y + 0.05f, a.z + 0.4f);
+                _hazeMasks.transform.localScale = new Vector3((span + 3.4f) / _hazeSize * 1.25f, 2.9f / _hazeSize, 1f);
+                Renderer first = _masks[0].GetComponent<Renderer>();
+                if (first != null)
+                {
+                    _hazeMasks.sortingLayerID = first.sortingLayerID;
+                    _hazeMasks.sortingOrder = first.sortingOrder - 1;
+                }
+                _hazeMasks.color = new Color(HazeTint.r, HazeTint.g, HazeTint.b,
+                    HazeAlpha * _blend * Mathf.Lerp(0.7f, 1f, left) * _hudAlpha);
             }
 
             // the tendrils: out from behind each full mask, and back when
@@ -410,10 +557,11 @@ namespace SisterOfTheVoid
         }
 
         /// <summary>
-        /// A bead of void for the HUD: black, with the pale rim that lets
-        /// black be seen against a dark screen.
+        /// A bead of void: a solid black dot, which is all the game's own
+        /// shade particle is (Particle_Shade, texture particle_01). It is
+        /// seen against the haze, not by a rim of its own.
         /// </summary>
-        private static Texture2D RimmedDot()
+        private static Texture2D Bead()
         {
             const int n = 32;
             var tex = new Texture2D(n, n, TextureFormat.RGBA32, mipChain: false)
@@ -423,19 +571,13 @@ namespace SisterOfTheVoid
                 hideFlags = HideFlags.HideAndDontSave,
             };
             var px = new Color32[n * n];
-            // the rim is a quarter of the bead: at the four or five pixels a
-            // bead is on screen anything thinner is lost, and anything
-            // thicker makes it a bubble
-            float c = (n - 1) / 2f, r = n / 2f - 1.5f, core = r * 0.74f;
+            float c = (n - 1) / 2f, r = n / 2f - 1.5f;
             for (int y = 0; y < n; y++)
             {
                 for (int x = 0; x < n; x++)
                 {
                     float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                    float a = Mathf.Clamp01(r - d + 0.5f);
-                    float pale = Mathf.Clamp01((d - core) / 2f + 0.5f);
-                    px[y * n + x] = new Color32((byte)Mathf.Lerp(6f, 150f, pale), (byte)Mathf.Lerp(6f, 146f, pale),
-                        (byte)Mathf.Lerp(10f, 198f, pale), (byte)(255f * a));
+                    px[y * n + x] = new Color32(3, 3, 5, (byte)(255f * Mathf.Clamp01((r - d) / 1.5f + 0.5f)));
                 }
             }
             tex.SetPixels32(px);
@@ -495,7 +637,7 @@ namespace SisterOfTheVoid
                 new Keyframe(0f, 0.3f), new Keyframe(0.2f, 1f), new Keyframe(0.6f, 0.85f), new Keyframe(1f, 0f)));
             var renderer = go.GetComponent<ParticleSystemRenderer>();
             renderer.renderMode = ParticleSystemRenderMode.Billboard;
-            renderer.material = new Material(mat) { mainTexture = RimmedDot(), hideFlags = HideFlags.HideAndDontSave };
+            renderer.material = new Material(mat) { mainTexture = Bead(), hideFlags = HideFlags.HideAndDontSave };
             renderer.sortingLayerID = _frameRenderer.sortingLayerID;
             renderer.sortingOrder = _frameRenderer.sortingOrder + 2;
             ps.Play();

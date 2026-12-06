@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.5.2
+* No change to the skin.
+
 ## 0.5.1
 * No change to the skin.
 

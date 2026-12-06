@@ -207,11 +207,22 @@ round the spool and creeps out from behind each mask (`HUD_Frame_Cursed`,
 - each held mask goes a shade darker;
 - beads of void hang about the held masks, thinning as the charge is spent.
 
-Black cannot be seen against the dark the HUD usually sits over, so all of it
-carries a thin, dim, cold light along its edge - a soft glow, not a drawn
-line. When the charge runs out its tendrils draw back; a mask that is lost
-drops its tendrils with it. Something worn over a mask, like the Fractured
-Mask's skull, sits on top of the tendrils holding the mask beneath.
+Black cannot be seen against the dark the HUD usually sits over, and the
+game does not solve that with an outline. Its own void - Lost Lace's tendrils
+(`Lost Lace Ground Tendril`, atlas `abyss_last_dive`) - is flat black with a
+thin dark-grey sheen just inside one edge, and is seen because a soft grey
+light is laid behind it: the sprite `light_effect_v02` from the `core_glows`
+atlas, as `bg_light` and `haze2` in the tendril prefabs. Its shade particles
+(`Particle_Shade`) are plain black dots. The HUD already uses that same glow
+sprite, stretched behind the masks when lifeblood overflows. So while she is
+void-fed this does the same: that sprite, grey, behind the spool and drawn
+out along the row of held masks, in the game's screen blend so it lightens a
+dark screen and leaves a bright one alone. The tendrils and beads carry no
+rim of their own.
+
+When the charge runs out the tendrils draw back and the haze fades; a mask
+that is lost drops its tendrils with it. Something worn over a mask, like the
+Fractured Mask's skull, sits on top of the tendrils holding the mask beneath.
 
 ### How it attaches
 
