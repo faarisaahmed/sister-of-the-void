@@ -400,6 +400,43 @@ namespace SisterOfTheVoid
                 // tp <x> <y> - put her down somewhere in the room
                 hero.transform.position = new Vector3(tx, ty, hero.transform.position.z);
             }
+            else if (parts[0] == "wake" && parts.Length > 1)
+            {
+                // wake <object name> - switch on a named object in the room, and say what it draws
+                string want = string.Join(" ", parts, 1, parts.Length - 1);
+                foreach (GameObject go in Resources.FindObjectsOfTypeAll<GameObject>())
+                {
+                    if (go.name != want || !go.scene.IsValid()) continue;
+                    go.SetActive(true);
+                    var sbw = new System.Text.StringBuilder($"[wake] {go.name} at={go.transform.position} lossy={go.transform.lossyScale}");
+                    foreach (tk2dSprite t in go.GetComponentsInChildren<tk2dSprite>(true))
+                        sbw.Append($"\n  tk2d '{t.name}' coll='{t.Collection?.name}' sprite='{t.CurrentSprite?.name}' scale={t.scale} lossy={t.transform.lossyScale} bounds={t.GetBounds().size} texel={t.CurrentSprite?.texelSize}");
+                    foreach (SpriteRenderer r in go.GetComponentsInChildren<SpriteRenderer>(true))
+                        sbw.Append($"\n  sr '{r.name}' sprite='{r.sprite?.name}' tex='{r.sprite?.texture?.name}' rect={r.sprite?.rect} ppu={r.sprite?.pixelsPerUnit} lossy={r.transform.lossyScale}");
+                    Log.LogInfo(sbw.ToString());
+                }
+            }
+            else if ((parts[0] == "find" || parts[0] == "spawn") && parts.Length > 1)
+            {
+                // find <text> - loaded objects and prefabs whose name has it; spawn <text> - a copy of the first prefab, beside her
+                string want = string.Join(" ", parts, 1, parts.Length - 1).ToLowerInvariant();
+                var sbf2 = new System.Text.StringBuilder("[" + parts[0] + "] " + want);
+                var seenNames = new System.Collections.Generic.HashSet<string>();
+                foreach (GameObject go in Resources.FindObjectsOfTypeAll<GameObject>())
+                {
+                    if (go.name.ToLowerInvariant().IndexOf(want) < 0 || go.transform.parent != null) continue;
+                    bool prefab = !go.scene.IsValid();
+                    if (seenNames.Add(go.name + prefab)) sbf2.Append($"\n  {go.name} {(prefab ? "prefab" : "scene")} active={go.activeSelf}");
+                    if (parts[0] == "spawn" && prefab)
+                    {
+                        GameObject made = Instantiate(go, hero.transform.position + new Vector3(hero.cState.facingRight ? 2.5f : -2.5f, 1.5f, 0f), Quaternion.identity);
+                        made.SetActive(true);
+                        sbf2.Append(" -> spawned");
+                        break;
+                    }
+                }
+                Log.LogInfo(sbf2.ToString());
+            }
             else if (parts[0] == "voidhit" && parts.Length > 1 && parts[1] == "bind")
             {
                 // armed: lands half a second into her next bind
