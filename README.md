@@ -280,7 +280,7 @@ Each attack has its own motion, in `VoidFx.cs`:
 | up slash | whips crossing over her head |
 | down attack | the crest's own - see below |
 | sprint attack | the crest's own - see below: a rising slash with a whip dragged up through it, then a dive |
-| charged attack | the crest's own - see below: Lost Lace's thorned whips thrown 7.5 units along the ground, striking three times |
+| charged attack | the crest's own - see below: two long tendrils thrown 7.5 units ahead, whipping while they are out, striking three times |
 
 Tendrils start at Hornet's needle hand, not her centre - rooted at her centre
 they came out of her forehead, since that is what leans into a swing. Which
@@ -356,17 +356,23 @@ animation libraries. `VoidDashAttack = false` keeps the Hunter's lunge.
 
 ### The charged attack
 
-The long reach: Lost Lace's own ground tendril attack
-(`LL_attack_tendrils_ground`), cut free of her body by
-`tools/make_void_reach.py` and thrown out of Hornet low along the ground -
-thorned whips that loop out 7.5 units and curl at the tip. The frames are
-drawn longer than they are tall (`LongReach`, `ChargeLoft`), which is what
-takes them from Lace's arm's length to this.
+Two long tendrils, and nothing else: plain black ribbons tapering to a point,
+thrown 7.5 units ahead of her (`LongReach`) and kept moving the whole time
+they are out. A wave runs down each from root to tip, the two cross and
+recross, the tips curl over, and then they are drawn back in (`LashTime`).
+
+They are not frames. Each is a strip of mesh laid along a line that
+`VoidLash.cs` works out afresh every step, so no two throws are alike. The
+line is built from its direction at each point, not its height, so the
+tendril keeps its length however it bends and reads as a whip being thrown
+about. It is stepped at the rate of the game's hand-drawn effects
+(`ChargeFps`) so it moves the way everything else on screen does;
+`LashWrithe` sets how much it moves.
 
 It strikes three times for 16 each on a full needle (`ChargeHits`,
 `ChargeHitDamage` = 16/21; 4, 7, 10, 13 on the way up), where the Hunter's
 is two damagers of 1.4 needles. The split is the game's own mechanism, lag
-hits: the first hit is the whips landing, and the rest are played out on the
+hits: the first hit is the tendrils landing, and the rest are played out on the
 enemy itself a moment apart (`ChargeHitGap`) whether or not it is still in
 reach - how the Architect's charged drill (0.55 + 3 x 0.5) and the Silk
 charge (2.75 + 3 x 0.25) are built. So anything hit at all takes all three.
@@ -445,7 +451,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / VoidDroplets` | `true` | The void droplets. |
 | `Bind / BindSlow`, `DrinkSilk`, `DrinkRange`, `VoidWard` | `0.25`, `0.5`, `14`, `true` | How much longer the bind takes; silk for a void attack drunk mid-bind, as a share of the spool; how near the attack must be; whether void hits lose their two-mask rule. |
 | `Bind / FedHits`, `FedTime`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `6`, `10`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: hits, seconds, bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. |
-| `Swing / LongReach`, `LongReachHeight`, `ChargeLoft`, `ChargeFps` | `7.5`, `2.2`, `1.5`, `18` | The charged attack: how far it reaches, how tall its hitbox is, how tall the whips are drawn, how fast they play. |
+| `Swing / LongReach`, `LongReachHeight`, `LashTime`, `LashWrithe`, `ChargeFps` | `7.5`, `2.2`, `0.62`, `1`, `18` | The charged attack: how far its two tendrils reach, how tall its hitbox is, how long they are out, how much they move about, and how many times a second they change shape. |
 | `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
 | `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |
 | `Swing / SwingTime`, `SwingRecovery`, `SwingCooldown`, `SlashLength`, `SlashWidth` | `0.31`, `0.11`, `0.36`, `1.09`, `0.86` | The needle swings: how long one lasts, how long she is held after it, the time between swings, and the slashes' reach and width against the Hunter's. Applies on next launch. |

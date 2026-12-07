@@ -31,7 +31,6 @@ namespace SisterOfTheVoid
 
         private static Sheet _whips;    // the Vessel's eight frames, as drawn
         private static Sheet _spines;   // the same ink unbent, for thrusts
-        private static Sheet _reach;    // Lost Lace's thorned whips, for the charged attack
         private static bool _loadTried;
 
         private static readonly List<VoidTendril> _pool = new List<VoidTendril>();
@@ -46,7 +45,6 @@ namespace SisterOfTheVoid
                     _loadTried = true;
                     _whips = Load("tendril");
                     _spines = Load("spine") ?? _whips;
-                    _reach = Load("reach");
                 }
                 return _whips != null;
             }
@@ -62,17 +60,14 @@ namespace SisterOfTheVoid
                 return;
             string png = Path.Combine(FxDir, "tendril.png");
             string png2 = Path.Combine(FxDir, "spine.png");
-            string png3 = Path.Combine(FxDir, "reach.png");
             if ((File.Exists(png) && File.GetLastWriteTimeUtc(png) != _whips.Stamp)
-                || (File.Exists(png2) && _spines != _whips && File.GetLastWriteTimeUtc(png2) != _spines.Stamp)
-                || (File.Exists(png3) && (_reach == null || File.GetLastWriteTimeUtc(png3) != _reach.Stamp)))
+                || (File.Exists(png2) && _spines != _whips && File.GetLastWriteTimeUtc(png2) != _spines.Stamp))
             {
                 Sheet w = Load("tendril");
                 if (w != null)
                 {
                     _whips = w;
                     _spines = Load("spine") ?? _whips;
-                    _reach = Load("reach");
                 }
             }
         }
@@ -504,95 +499,23 @@ namespace SisterOfTheVoid
             Thrust(hero, dir, reach);
         }
 
-        /// <summary>
-        /// The charged slash: the long stretch. Everything she has been
-        /// holding goes out in one line - heavy spines driven straight ahead
-        /// far past the needle's reach, with whips thrown wide of them that
-        /// close onto the line as it runs out, the way the Vessel's lunge and
-        /// Lost Lace's reach both read: not a swing, a single long pull of
-        /// void. The hitbox is reshaped to the same line by VoidChargeReach.
-        /// </summary>
-        private static void OnChargeSlash(HeroController hero)
-        {
-            if (_reach != null)
-            {
-                Reach(hero);
-                return;
-            }
-            Vector2 dir = Vector2.left;          // forward, in her own space
-            float reach = Mathf.Max(3f, Plugin.ChargeReach.Value);
-            float ss = Scale(reach, _spines), sw = Scale(reach, _whips);
-            float thick = Plugin.TendrilThickness.Value;
-            float fps = Plugin.TendrilFps.Value * 0.7f;
-            Vector2 hand = Hand(HandThrust);
-            const float grow = 0.11f;            // it runs out, it does not pop
-
-            // the line itself, and a second driven through it a beat later
-            Spawn(hero, 180f, 180f, ss, thick * 1.9f, Random.value < 0.5f, 0f, fps,
-                  Shiver(7), hand, 0.05f, _spines, growTime: grow);
-            Spawn(hero, 180f, 180f, ss * 0.84f, thick * 1.3f, Random.value < 0.5f, 0.045f, fps,
-                  Shiver(6), hand, 0.05f, _spines, growTime: grow);
-            // two lighter ones just off it, so the edge is ragged
-            for (int i = 0; i < 2; i++)
-            {
-                float side = i == 0 ? 1f : -1f;
-                Spawn(hero, 180f + side * 3f, 180f + side * 6f, ss * Random.Range(0.58f, 0.76f),
-                      thick * 1.1f, i == 0, 0.02f + i * 0.02f, fps, Shiver(6), hand, 0.05f, _spines,
-                      growTime: grow);
-            }
-            // whips thrown wide that close onto the line as it stretches
-            for (int i = 0; i < 4; i++)
-            {
-                float side = (i & 1) == 0 ? 1f : -1f;
-                float wide = Random.Range(13f, 22f);
-                Spawn(hero, 180f + side * wide, 180f + side * Random.Range(2f, 5f),
-                      sw * Mathf.Lerp(0.9f, 0.5f, i / 3f) * Random.Range(0.92f, 1.08f),
-                      thick * Random.Range(0.95f, 1.2f), side > 0f, 0.015f + i * 0.018f, fps * 1.1f,
-                      EasyRun(6), hand, 0.1f, growTime: grow);
-            }
-            VoidParticles.Swing(hero.transform, hand, dir, reach, 34, 0f);
-            if (Plugin.LogSlashes.Value)
-                Plugin.Log.LogInfo($"[swing] charged stretch reach={reach:0.00}");
-        }
-
-        // Where the long reach leaves her: chest height and a little behind
-        // her middle, so the cut end of the sheet is hidden by her body and
-        // the loops run low over the ground.
+        // Where the charged attack leaves her: chest height and a little
+        // behind her middle, so its roots are hidden by her body.
         private static readonly Vector2 ReachRoot = new Vector2(-0.3f, -0.45f);
 
         /// <summary>
-        /// The charged attack: the long reach. These are Lost Lace's own
-        /// thorned whips - her ground tendril attack, cut free of her body -
-        /// thrown out of Hornet a long way along the ground, looping and
-        /// curling at the tip as hers do. The frames are drawn much longer
-        /// than they are tall, which is what takes them from Lace's arm's
-        /// length to this: far, low and thin. A second, shorter set runs a
-        /// frame behind the first so the bundle is four whips and not two.
+        /// The charged slash: two long tendrils thrown a long way ahead and
+        /// kept whipping while they are out (VoidLash). The hitbox is
+        /// reshaped to the same reach by VoidChargeReach.
         /// </summary>
-        private static void Reach(HeroController hero)
+        private static void OnChargeSlash(HeroController hero)
         {
             float reach = Mathf.Max(3f, Plugin.ChargeReach.Value);
-            float s = Scale(reach, _reach);
-            // how tall the loops stand, set apart from how far they go
-            float loft = Mathf.Max(0.4f, Plugin.ChargeLoft.Value);
-            float fps = Mathf.Max(6f, Plugin.ChargeFps.Value);
             Vector2 root = Hand(ReachRoot);
-            int n = _reach.Frames.Length;
-            var all = new int[n];
-            for (int i = 0; i < n; i++) all[i] = i;
-            var late = new int[n - 1];
-            for (int i = 0; i < n - 1; i++) late[i] = i;
-
-            // flipped, because turning the sheet round to face forward also
-            // turns it over: this puts the curl back on top
-            Spawn(hero, 180f, 180f, s, loft / s, true, 0f, fps, all, root, 0.35f, _reach,
-                  behind: true, growTime: 0.07f);
-            Spawn(hero, 176f, 178f, s * 0.8f, loft * 0.8f / (s * 0.8f), true, 1f / fps, fps, late,
-                  root + new Vector2(0f, -0.12f), 0.35f, _reach, behind: true, growTime: 0.07f);
-
-            VoidParticles.Swing(hero.transform, root, Vector2.left, reach, 18, 0f);
+            VoidLash.Throw(hero, root, reach);
+            VoidParticles.Swing(hero.transform, root, Vector2.left, reach, 26, 0f);
             if (Plugin.LogSlashes.Value)
-                Plugin.Log.LogInfo($"[swing] charged reach {reach:0.00}");
+                Plugin.Log.LogInfo($"[swing] charged lash reach={reach:0.00}");
         }
 
         /// <summary>

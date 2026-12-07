@@ -53,8 +53,9 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> PogoDrift;
         internal static ConfigEntry<float> ChargeReach;
         internal static ConfigEntry<float> ChargeWidth;
-        internal static ConfigEntry<float> ChargeLoft;
         internal static ConfigEntry<float> ChargeFps;
+        internal static ConfigEntry<float> LashTime;
+        internal static ConfigEntry<float> LashWrithe;
         internal static ConfigEntry<float> ChargeHitDamage;
         internal static ConfigEntry<int> ChargeHits;
         internal static ConfigEntry<float> ChargeHitGap;
@@ -177,19 +178,26 @@ namespace SisterOfTheVoid
                 "Hunter's diagonal dive. Takes effect on the next launch.");
             ChargeReach = Config.Bind(
                 "Swing", "LongReach", 7.5f,
-                "How far the charged attack's long reach of thorned whips goes, in world units, " +
+                "How far the charged attack's two tendrils reach, in world units, " +
                 "for both the tendrils and the hitbox (the Hunter's charged slash reaches about 6). " +
                 "0 leaves the hitbox as the Hunter's.");
             ChargeWidth = Config.Bind(
                 "Swing", "LongReachHeight", 2.2f,
-                "How tall the charged attack's hitbox is: from the ground to the top of the loops.");
-            ChargeLoft = Config.Bind(
-                "Swing", "ChargeLoft", 1.5f,
-                "How tall the charged attack's whips are drawn, against how Lost Lace's own " +
-                "stand at 1. Only the look.");
+                "How tall the charged attack's hitbox is: from the ground to as high as the tendrils whip.");
             ChargeFps = Config.Bind(
                 "Swing", "ChargeFps", 18f,
-                "Playback speed of the charged attack's eight frames. Lost Lace plays hers at 14.");
+                "How many times a second the charged attack's two tendrils change shape. The game's " +
+                "hand-drawn effects run at about this; 0 moves them every frame, which is smoother " +
+                "and looks less like the rest of the game.");
+            LashTime = Config.Bind(
+                "Swing", "LashTime", 0.62f,
+                "Seconds the charged attack's two tendrils are out, from the throw to drawn back in.");
+            LashWrithe = Config.Bind(
+                "Swing", "LashWrithe", 1f,
+                new ConfigDescription(
+                    "How much the charged attack's two tendrils move about while they are out. " +
+                    "0 is two still lines; 1 is as built.",
+                    new AcceptableValueRange<float>(0f, 2f)));
             ChargeHitDamage = Config.Bind(
                 "Swing", "ChargeHitDamage", 0.762f,
                 "Damage of each of the charged attack's hits, as a multiple of the needle's. " +
@@ -197,7 +205,7 @@ namespace SisterOfTheVoid
             ChargeHits = Config.Bind(
                 "Swing", "ChargeHits", 3,
                 "How many times the charged attack strikes whatever it catches. The first is the " +
-                "whips landing; the rest follow on their own, as the Architect's charged drill and " +
+                "tendrils landing; the rest follow on their own, as the Architect's charged drill and " +
                 "the Silk charge do, so an enemy that is hit at all takes every one. Takes effect " +
                 "on the next launch.");
             ChargeHitGap = Config.Bind(
