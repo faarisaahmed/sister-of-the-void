@@ -22,8 +22,8 @@ namespace SisterOfTheVoid
     /// turn to void, and void takes hold of her masks the way the Witch's
     /// curse does in the vanilla HUD (HUD_health_cursed_full, a root winding
     /// round each mask): thorned tendrils creep out from behind every full
-    /// mask, hook over its edge and keep shifting their grip, the mask
-    /// itself goes a shade darker, and beads of void hang about it. All of
+    /// mask, hook over its edge and keep shifting their grip, a soft dark
+    /// gathers round the mask, and beads of void hang about it. All of
     /// it thins as the charged hits are spent. None of it is outlined: it
     /// is black, and seen against a soft grey haze laid behind it, which is
     /// how the game shows Lost Lace's tendrils.
@@ -59,10 +59,9 @@ namespace SisterOfTheVoid
         private static readonly List<float> _hold = new List<float>();
         private static readonly List<Transform> _masks = new List<Transform>();
         private static readonly List<tk2dSprite> _maskSprites = new List<tk2dSprite>();
-        private static bool _tinted;
+        private static readonly List<SpriteRenderer> _glows = new List<SpriteRenderer>();
+        private static Sprite _glow;
 
-        // What a held mask is tinted towards: a shade darker, a little cold.
-        private static readonly Color HeldTint = new Color(0.85f, 0.84f, 0.91f, 1f);
         private const float GripFps = 9f;
         private static Material _spriteMaterial;
 
@@ -151,6 +150,24 @@ namespace SisterOfTheVoid
                 }
             }
             _grip = grip;
+
+            string glowPath = Path.Combine(Dir, "glow.png");
+            if (File.Exists(glowPath))
+            {
+                var gt = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: false)
+                {
+                    filterMode = FilterMode.Bilinear,
+                    wrapMode = TextureWrapMode.Clamp,
+                    name = "SisterOfTheVoid_hud_glow",
+                    hideFlags = HideFlags.HideAndDontSave,
+                };
+                if (gt.LoadImage(File.ReadAllBytes(glowPath)))
+                {
+                    _glow = Sprite.Create(gt, new Rect(0, 0, gt.width, gt.height),
+                        new Vector2(px / gt.width, py / gt.height), ppu, 0, SpriteMeshType.FullRect);
+                    _glow.hideFlags = HideFlags.HideAndDontSave;
+                }
+            }
         }
 
         /// <summary>Pivot in pixels from the bottom-left; negative for centred.</summary>
@@ -218,6 +235,7 @@ namespace SisterOfTheVoid
             // Bind Orb / Spool / Thread / Hud Canvas, and the masks beside it
             _health = null;
             _grips.Clear();
+            _glows.Clear();
             _hold.Clear();
             _motes = null;
             _hazeMasks = null;
@@ -401,7 +419,7 @@ namespace SisterOfTheVoid
         private static void Masks(bool fed)
         {
             _blend = Mathf.MoveTowards(_blend, fed ? 1f : 0f, Time.unscaledDeltaTime / (fed ? 0.25f : 0.5f));
-            if (_health == null || (_blend <= 0f && !_tinted && !AnyGrip()
+            if (_health == null || (_blend <= 0f && !AnyGrip()
                                     && (_hazeMasks == null || !_hazeMasks.enabled)))
                 return;
 
@@ -426,23 +444,6 @@ namespace SisterOfTheVoid
             PlayerData pd = PlayerData.instance;
             int full = pd != null ? Mathf.Clamp(pd.health, 0, _masks.Count) : 0;
             float left = VoidState.FedLeft;
-
-            // a shade darker, and back
-            _tinted = false;
-            for (int i = 0; i < _masks.Count; i++)
-            {
-                tk2dSprite sp = _maskSprites[i];
-                if (sp == null)
-                    continue;
-                Color now = sp.color;
-                Color want = i < full ? Color.Lerp(Color.white, HeldTint, _blend) : Color.white;
-                want.a = now.a;
-                if (Mathf.Abs(now.r - want.r) > 0.003f || Mathf.Abs(now.g - want.g) > 0.003f
-                    || Mathf.Abs(now.b - want.b) > 0.003f)
-                    sp.color = want;
-                if (want.r < 0.999f)
-                    _tinted = true;
-            }
 
             // The void is black, and so, more often than not, is what the
             // HUD lies over. The game does not outline its void to show it:
@@ -482,7 +483,8 @@ namespace SisterOfTheVoid
             // the charge is spent or the mask is lost
             while (_grips.Count < _masks.Count)
             {
-                _grips.Add(NewGrip());
+                _grips.Add(NewGrip("Void On Mask"));
+                _glows.Add(NewGrip("Void Round Mask"));
                 _hold.Add(0f);
             }
             for (int i = 0; i < _grips.Count; i++)
@@ -499,6 +501,28 @@ namespace SisterOfTheVoid
                 bool show = _hold[i] > 0.01f && _grip != null && there;
                 if (r.enabled != show)
                     r.enabled = show;
+                // The mask keeps its own colour. What marks it as held is
+                // a soft dark gathered round it, behind it: a glow, but
+                // black.
+                SpriteRenderer g = _glows[i];
+                float dark = show && _glow != null ? Plugin.HudMaskGlow.Value * _hold[i] : 0f;
+                if (g != null)
+                {
+                    if (g.enabled != dark > 0.005f)
+                        g.enabled = dark > 0.005f;
+                    if (g.enabled)
+                    {
+                        Transform at = _masks[i];
+                        if (g.sprite != _glow)
+                            g.sprite = _glow;
+                        g.transform.localPosition = at.localPosition + new Vector3(0f, 0f, 0.05f);
+                        g.transform.localRotation = at.localRotation;
+                        g.transform.localScale = at.localScale;
+                        g.sortingLayerID = maskRenderer.sortingLayerID;
+                        g.sortingOrder = maskRenderer.sortingOrder;
+                        g.color = new Color(1f, 1f, 1f, dark * face.color.a);
+                    }
+                }
                 if (!show)
                     continue;
 
@@ -593,9 +617,9 @@ namespace SisterOfTheVoid
             return false;
         }
 
-        private static SpriteRenderer NewGrip()
+        private static SpriteRenderer NewGrip(string name)
         {
-            var go = new GameObject("Void On Mask") { layer = _health.gameObject.layer };
+            var go = new GameObject(name) { layer = _health.gameObject.layer };
             go.transform.SetParent(_health, worldPositionStays: false);
             var r = go.AddComponent<SpriteRenderer>();
             r.sharedMaterial = SpriteMaterial();

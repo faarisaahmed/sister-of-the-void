@@ -204,7 +204,8 @@ round the spool and creeps out from behind each mask (`HUD_Frame_Cursed`,
   (`tools/make_hud_masks.py`: three arrangements, six frames of creeping out
   and a twelve-frame loop, cut to the silhouette of the game's own mask sprite
   so they pass behind it);
-- each held mask goes a shade darker;
+- each held mask keeps its own colour, with a soft dark glow gathered round
+  it (its own silhouette, blurred out, in black);
 - beads of void hang about the held masks, thinning as the charge is spent.
 
 Black cannot be seen against the dark the HUD usually sits over, and the
@@ -450,6 +451,7 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / SwingTime`, `SwingRecovery`, `SwingCooldown`, `SlashLength`, `SlashWidth` | `0.31`, `0.11`, `0.36`, `1.09`, `0.86` | The needle swings: how long one lasts, how long she is held after it, the time between swings, and the slashes' reach and width against the Hunter's. Applies on next launch. |
 | `Visuals / HudFrame` | `true` | The crest's HUD frame and fed-state effects. |
 | `Visuals / HudHaze` | `0.7` | How bright the soft haze behind the HUD's void is while void-fed. It is what lets black be seen on a dark screen; `0` removes it. |
+| `Visuals / HudMaskGlow` | `0.7` | How strong the soft dark glow round each held mask is while void-fed; `0` removes it. |
 | `Debug / ForceEquip`, `LiveConfig`, `LogSlashes`, `ShowHitboxes`, `Mute`, `Command` | off | Testing aids: equip without a bench, re-read config while running, log attacks, outline hitboxes, hold volume at zero, and one-shot commands (`silk`, `hurt N`, `god`, `goto <scene> <gate>`, `summon`, `enemies`, `fed [N]`, `absorb [dist]`, `thread`, `hud`, `fsm <name>`, `charge`). |
 | `Skin / SkinPackId` | `faaris/VoidSister` | Which Stitchwork pack `skin.txt` applies to, as `author/name` from its `pack.json`. |
 

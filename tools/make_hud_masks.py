@@ -18,6 +18,7 @@ One sheet is written to assets/hud/:
   grip.png   VARIANTS rows; each row is GROW frames of the tendrils
              creeping out, then LOOP frames of them shifting their hold
   grip.txt   cell size, pivot, scale and frame counts, for the plugin
+  glow.png   one cell of the same size: the soft dark round a held mask
 
     python3 tools/make_hud_masks.py [--preview out.png]
 """
@@ -196,6 +197,14 @@ def build(preview=None):
             sheet.alpha_composite(cell((W, H), specs, outline, alpha, ph, g, seed=11 + v), (W * f, H * v))
     os.makedirs(F.OUT, exist_ok=True)
     sheet.save(os.path.join(F.OUT, "grip.png"))
+    # and the dark that gathers round a held mask: its own silhouette,
+    # swollen a little and blurred right out - a glow, but black. One
+    # cell, laid out as the tendrils' are, so it sits on the same pivot.
+    sil = Image.fromarray((alpha * 255).astype(np.uint8), "L")
+    sil = sil.filter(ImageFilter.MaxFilter(11)).filter(ImageFilter.GaussianBlur(8))
+    glow = Image.new("RGBA", (W, H), (3, 3, 5, 0))
+    glow.putalpha(sil.point(lambda v: min(255, int(v * 1.35))))
+    glow.save(os.path.join(F.OUT, "glow.png"))
     with open(os.path.join(F.OUT, "grip.txt"), "w") as fh:
         fh.write(f"cellW={W}\ncellH={H}\npivotX={ox + PAD:.2f}\npivotY={H - (oy + PAD):.2f}\nppu={ppu:.0f}\n"
                  f"grow={GROW}\nloop={LOOP}\nvariants={VARIANTS}\n")
