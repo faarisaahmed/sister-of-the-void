@@ -16,15 +16,18 @@ namespace SisterOfTheVoid
     /// black-threaded her needle is a little dull. (Bosses and other things
     /// the thread cannot take are left alone for now.)
     ///
-    /// Void-fed: a finished bind charges her for a short while - a handful
-    /// of needle hits or a few seconds, whichever runs out first. Fed, she
-    /// strikes harder (a little over a plain needle against ordinary
-    /// things, a good deal over against the void), swings a little faster
-    /// and reaches a little further.
+    /// Void-fed: a finished bind leaves void on every mask she has, and
+    /// each mask's void is one hit. A needle hit that lands spends one; so
+    /// does every mask she loses; and left alone the void lets go of one mask
+    /// every couple of seconds, counted from when the last one went. So
+    /// the masks in the HUD are the count, and the one that is letting go
+    /// is the clock. Fed, she strikes harder (a little over a plain needle
+    /// against ordinary things, a good deal over against the void), swings
+    /// a little faster and reaches a little further.
     ///
-    /// Drinking the void: her bind heals as any crest's does but takes a
-    /// little longer, and while it lasts she takes apart any void attack
-    /// near her and drinks it for silk - see VoidAbsorb.
+    /// Bound against the void: her bind heals as any crest's does but
+    /// takes a little longer, and while it lasts a black-threaded enemy's
+    /// hit costs her no masks - it only breaks the bind, as any hit would.
     ///
     /// Everything here is plain state; the game-side wiring is in Patches.cs.
     /// </summary>
@@ -32,17 +35,35 @@ namespace SisterOfTheVoid
     {
         // ---- void-fed ------------------------------------------------------
 
-        /// <summary>Charged hits left.</summary>
+        /// <summary>Charged hits left: the masks that still hold void.</summary>
         public static int FedHits { get; private set; }
 
-        private static float _fedUntil, _fedFor = 1f;
+        private static int _fedFrom = 1;        // how many the bind gave
+        private static float _lapseAt;          // when the next mask lets go by itself
+        private static float _settleUntil;      // the bind's heal may land a moment after it ends
+        private static int _masksSeen;          // her masks last frame, to see one go
 
-        public static bool Fed => FedHits > 0 && Time.time < _fedUntil && Patched.CrestEquipped;
+        public static bool Fed => FedHits > 0 && Patched.CrestEquipped;
 
-        /// <summary>How much of the charge is left, 0..1: the lesser of hits and time.</summary>
-        public static float FedLeft => !Fed ? 0f : Mathf.Min(
-            FedHits / (float)Mathf.Max(1, Plugin.FedHits.Value),
-            Mathf.Clamp01((_fedUntil - Time.time) / _fedFor));
+        /// <summary>How much of the charge is left, 0..1.</summary>
+        public static float FedLeft => !Fed ? 0f : Mathf.Clamp01(FedHits / (float)Mathf.Max(1, _fedFrom));
+
+        /// <summary>How long the outermost mask's void has left before it lets go, 0..1.</summary>
+        public static float LapseLeft => !Fed ? 0f : Mathf.Clamp01((_lapseAt - Time.time) / MaskTime);
+
+        /// <summary>
+        /// Seconds a mask's void holds once it is the next to go. Longer
+        /// with the Multibinder, in the measure the game gives the Beast and
+        /// the Witch for it: four where there were three.
+        /// </summary>
+        private static float MaskTime
+        {
+            get
+            {
+                bool multi = GlobalSettings.Gameplay.MultibindTool != null && GlobalSettings.Gameplay.MultibindTool.IsEquipped;
+                return Mathf.Max(0.3f, multi ? Plugin.FedMaskTimeMultibinder.Value : Plugin.FedMaskTime.Value);
+            }
+        }
 
         public static float RangeMultiplier => Fed ? 1f + Mathf.Max(0f, Plugin.FedReach.Value) : 1f;
         public static float HasteMultiplier => Fed ? 1f + Mathf.Max(0f, Plugin.FedHaste.Value) : 1f;
@@ -63,14 +84,20 @@ namespace SisterOfTheVoid
 
         private static float _lastSpend = -10f;
 
-        /// <summary>The bind has fed her.</summary>
-        public static void Feed(HeroController hero, int hits)
+        /// <summary>The bind has fed her: void on so many masks (0 = every one she has).</summary>
+        public static void Feed(HeroController hero, int hits = 0)
         {
-            FedHits = Mathf.Max(0, hits);
-            _fedFor = Mathf.Max(0.5f, Plugin.FedTime.Value);
-            _fedUntil = Time.time + _fedFor;
+            int masks = hero != null && hero.playerData != null ? hero.playerData.health : 0;
+            FedHits = Mathf.Max(0, hits > 0 ? hits : masks);
+            _fedFrom = Mathf.Max(1, FedHits);
+            // the first has a little longer: she is still coming out of the bind
+            _lapseAt = Time.time + MaskTime + 0.4f;
+            _settleUntil = hits > 0 ? 0f : Time.time + 1f;
+            _masksSeen = masks;
             if (FedHits > 0)
                 VoidParticles.EnterBurst(hero);
+            if (Plugin.LogSlashes.Value)
+                Plugin.Log.LogInfo($"[fed] bind: {FedHits} masks hold void, {MaskTime:0.00}s each");
         }
 
         /// <summary>
@@ -82,15 +109,49 @@ namespace SisterOfTheVoid
             if (FedHits <= 0 || Time.time - _lastSpend < 0.1f)
                 return;
             _lastSpend = Time.time;
-            FedHits--;
+            Let(1);
+        }
+
+        /// <summary>So many masks let go, and the clock starts again for the next.</summary>
+        private static void Let(int masks)
+        {
+            FedHits = Mathf.Max(0, FedHits - masks);
+            _lapseAt = Time.time + MaskTime;
+            _settleUntil = 0f;
         }
 
         /// <summary>Called every frame.</summary>
         public static void Tick(HeroController hero)
         {
-            if (hero == null || hero.playerData == null || !Patched.CrestEquipped || hero.cState.dead
-                || Time.time >= _fedUntil)
+            if (hero == null || hero.playerData == null || !Patched.CrestEquipped || hero.cState.dead)
                 FedHits = 0;
+            else if (FedHits > 0)
+            {
+                int masks = hero.playerData.health;
+                int lost = Mathf.Max(0, _masksSeen - masks);
+                _masksSeen = masks;
+                if (Time.time < _settleUntil && masks > FedHits)
+                {
+                    // the heal landed after the bind ended: those masks are fed too
+                    FedHits = masks;
+                    _fedFrom = Mathf.Max(_fedFrom, masks);
+                }
+                else if (lost > 0 || masks < FedHits)
+                {
+                    // every mask she loses costs a hit, whichever mask it was;
+                    // and there is never more void than there are masks to hold it
+                    int now = Mathf.Min(FedHits - lost, masks);
+                    if (Plugin.LogSlashes.Value)
+                        Plugin.Log.LogInfo($"[fed] hurt: {FedHits} -> {Mathf.Max(0, now)} ({masks} masks)");
+                    Let(FedHits - now);
+                }
+                else if (Time.time >= _lapseAt)
+                {
+                    if (Plugin.LogSlashes.Value)
+                        Plugin.Log.LogInfo($"[fed] lapse: {FedHits} -> {FedHits - 1}");
+                    Let(1);
+                }
+            }
 
             TintBindSilk(hero);
             SlowBind(hero);
@@ -206,7 +267,25 @@ namespace SisterOfTheVoid
             _wasBinding = binding;
         }
 
-        // ---- drinking the void ---------------------------------------------
+        // ---- the void, and what is made of it ------------------------------
+
+        /// <summary>
+        /// Lost Lace and Lost Garmond: nothing has been laid over them, they
+        /// are void, and every attack they have is. A bind does not hold
+        /// those off. Told by name, the fighter's or anything it throws -
+        /// "Lost Lace Ground Tendril", "lace_circle_slash", "Garmond Fighter".
+        /// </summary>
+        public static bool BornOfVoid(GameObject source)
+        {
+            for (Transform t = source != null ? source.transform : null; t != null; t = t.parent)
+            {
+                string n = t.name;
+                if (n.IndexOf("lace", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || n.IndexOf("garmond", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                    return true;
+            }
+            return false;
+        }
 
         /// <summary>Black-threaded: the enemies whose attacks are void.</summary>
         public static bool IsVoided(HealthManager enemy)
@@ -228,7 +307,7 @@ namespace SisterOfTheVoid
             if (hero == null)
                 return;
             VoidParticles.BindSplash(hero);
-            Feed(hero, Plugin.FedHits.Value);
+            Feed(hero);
         }
     }
 }

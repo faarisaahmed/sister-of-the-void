@@ -26,19 +26,18 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<string> SkinPackId;
 
         internal static ConfigEntry<float> FedDamage;
-        internal static ConfigEntry<int> FedHits;
+        internal static ConfigEntry<float> FedMaskTime;
+        internal static ConfigEntry<float> FedMaskTimeMultibinder;
         internal static ConfigEntry<float> FedReach;
         internal static ConfigEntry<float> FedHaste;
         internal static ConfigEntry<bool> HudFrame;
         internal static ConfigEntry<float> HudHaze;
         internal static ConfigEntry<float> HudMaskGlow;
-        internal static ConfigEntry<float> FedTime;
         internal static ConfigEntry<float> FedDamageOther;
         internal static ConfigEntry<float> UnvoidedDamage;
-        internal static ConfigEntry<float> DrinkRange;
+        internal static ConfigEntry<bool> BindWard;
         internal static ConfigEntry<bool> VoidWard;
         internal static ConfigEntry<float> BindSlow;
-        internal static ConfigEntry<float> DrinkSilk;
         internal static ConfigEntry<string> DebugCommand;
         internal static ConfigEntry<bool> Act3Only;
 
@@ -98,13 +97,15 @@ namespace SisterOfTheVoid
                 "Which Stitchwork pack the crest drives, as 'author/name' from the pack's " +
                 "pack.json. Whether the skin follows the crest is set in skin.txt, beside the plugin.");
 
-            FedHits = Config.Bind(
-                "Bind", "FedHits", 6,
-                "Void-fed: how many needle hits a finished bind charges. A swing that " +
-                "strikes several enemies at once spends one.");
-            FedTime = Config.Bind(
-                "Bind", "FedTime", 10f,
-                "Void-fed: seconds the charge lasts if the hits are not spent first.");
+            FedMaskTime = Config.Bind(
+                "Bind", "FedMaskTime", 2f,
+                "Void-fed: a finished bind leaves void on every mask she has, and each is one " +
+                "needle hit. This is how many seconds a mask's void holds before it lets go by " +
+                "itself, counted from when the last one went (to a hit, a lost mask, or the clock).");
+            FedMaskTimeMultibinder = Config.Bind(
+                "Bind", "FedMaskTimeMultibinder", 2.7f,
+                "The same with the Multibinder equipped: a third longer, as the game gives the " +
+                "Beast and the Witch four where they had three.");
             FedDamage = Config.Bind(
                 "Bind", "FedDamage", 0.25f,
                 "Extra needle damage on a void-fed hit against a black-threaded enemy, " +
@@ -120,10 +121,10 @@ namespace SisterOfTheVoid
                 "Bind", "VoidWard", true,
                 "A black-threaded enemy's hits cost what they would un-threaded, instead " +
                 "of the two masks void damage always does.");
-            DrinkRange = Config.Bind(
-                "Bind", "DrinkRange", 14f,
-                "How near a black-threaded enemy's void attack has to be for a bind to " +
-                "take it apart, in world units.");
+            BindWard = Config.Bind(
+                "Bind", "BindWard", true,
+                "While she binds, a black-threaded enemy's hit takes no masks. It still breaks " +
+                "the bind, as any hit does. Lost Lace and Lost Garmond are not held off.");
             FedReach = Config.Bind(
                 "Bind", "FedReach", 0.10f,
                 "Extra needle reach while void-fed, as a fraction.");
@@ -157,10 +158,6 @@ namespace SisterOfTheVoid
             BindSlow = Config.Bind(
                 "Bind", "BindSlow", 0.25f,
                 "How much longer than normal the bind takes, as a fraction.");
-            DrinkSilk = Config.Bind(
-                "Bind", "DrinkSilk", 0.5f,
-                "Silk gained, once per bind, when the bind takes a void attack apart, " +
-                "as a fraction of the spool.");
             DebugCommand = Config.Bind(
                 "Debug", "Command", "",
                 "Testing aid, read with LiveConfig on: 'silk' fills the spool, 'hurt N' takes " +
@@ -348,7 +345,7 @@ namespace SisterOfTheVoid
             VoidState.Tick(hero);
             BindProbe(hero);
             VoidParticles.Tick(hero);
-            try { VoidAbsorb.Tick(hero); VoidHud.Tick(); }
+            try { VoidHud.Tick(); }
             catch (System.Exception e) { if (!_hudFailed) { _hudFailed = true; Log.LogError("VoidHud: " + e); } }
         }
 
@@ -532,14 +529,6 @@ namespace SisterOfTheVoid
                 }
                 Log.LogInfo(sb2.ToString());
             }
-            else if (parts[0] == "absorb")
-            {
-                // as if a void attack a few units ahead of her had just been taken apart
-                float ahead = parts.Length > 1 ? float.Parse(parts[1], System.Globalization.CultureInfo.InvariantCulture) : 4f;
-                Vector3 at = hero.transform.position + new Vector3(hero.cState.facingRight ? ahead : -ahead, 0.3f, 0f);
-                VoidAbsorb.Rearm();
-                VoidAbsorb.Drink(hero, new Bounds(at, new Vector3(2.4f, 2.2f, 0f)));
-            }
             else if (parts[0] == "thread")
             {
                 // black-thread every enemy that can be, and have each throw its void attack
@@ -561,7 +550,7 @@ namespace SisterOfTheVoid
             }
             else if (parts[0] == "fed")
             {
-                VoidState.Feed(hero, parts.Length > 1 ? int.Parse(parts[1]) : FedHits.Value);
+                VoidState.Feed(hero, parts.Length > 1 ? int.Parse(parts[1]) : 0);
             }
             else if (parts[0] == "hud")
             {

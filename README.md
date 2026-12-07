@@ -2,8 +2,8 @@
 
 A Hollow Knight: Silksong mod that adds one crest, **Sister of the Void**: a
 crest for the black-threaded world of Act 3. Hornet's needle throws void
-tendrils instead of the white slash, her bind drinks the void out of
-black-threaded enemies' attacks, and while the crest is on she wears a void
+tendrils instead of the white slash, her bind cannot be hurt by the
+black-threaded and leaves void on her masks, and while the crest is on she wears a void
 skin modelled on Lost Lace.
 
 ![Sister of the Void](screenshots/Sister%20of%20the%20Void%20-%20showcase.png)
@@ -70,7 +70,7 @@ every attack is its own:
 | down attack | a fan of whips that carries her | a diagonal dive |
 | sprint attack | rising slash, then a dive if it hit | a lunge |
 | charged attack | 7.5 unit reach, 3 x 16 | two sweeps, 2 x 29 |
-| bind | slower, drinks void, leaves her void-fed | plain |
+| bind | slower, void hits take no masks during it, leaves her void-fed | plain |
 
 ## How it works
 
@@ -123,17 +123,24 @@ It is a crest for fighting the void, and every rule leans that way.
 masks whatever they were before. With the crest on they cost what they would
 have un-threaded.
 
-**Drinking the void.** Her bind heals the usual three masks but takes a
-quarter longer. While it lasts, any black-threaded enemy's void attack that is
-out near her - or comes out - is taken apart: it breaks up into motes, which
-rise, gather, and run to the silk spool in the HUD. The spool fills as they
-arrive, half a spool in all, once per bind. (Lost Lace and the Abyss's own
-tendrils are not black-thread attacks and are not affected.)
+**Bound against the void.** Her bind heals the usual three masks but takes a
+quarter longer. While it lasts, a black-threaded enemy's hit takes no masks
+from her. It still lands: the bind is broken and the silk is gone, exactly as
+if she had been hurt. Lost Lace and Lost Garmond are void through and
+through, not threaded, and their hits are not held off.
 
-**Void-fed.** A finished bind charges her: six needle hits or ten seconds,
-whichever runs out first. Fed, she swings 12% faster, reaches 10% further, and
-hits harder. In the HUD the coils round the spool turn to void and tendrils
-take hold of her masks - see The HUD.
+**Void-fed.** A finished bind leaves void on every mask she has, and each
+mask's void is one needle hit: five on a new save, ten with every mask. It
+goes three ways. A needle hit that lands spends one. Every mask she loses
+costs one. And left alone the void lets go of one mask every two seconds,
+counted from when the last one went - so a hit, or a blow taken, starts the
+clock again for the next. Lifeblood masks hold none. With the Multibinder each
+mask holds for 2.7 seconds instead of 2, the same third the game gives the
+Beast and the Witch for it (and its fourth healed mask is a fourth hit).
+Fed, she swings 12% faster, reaches 10% further, and hits harder. In the HUD
+the coils round the spool turn to void and tendrils take hold of the masks
+that still hold it; the last of them draws its tendrils back as its time runs
+out - see The HUD. The masks are the count, and that one is the clock.
 
 **A needle turned on the void.** Needle damage, as a multiplier:
 
@@ -143,11 +150,10 @@ take hold of her masks - see The HUD.
 | ordinary enemy, not threaded | 0.9 | 1.1 |
 | bosses and anything the thread cannot take | 1.0 | 1.1 |
 
-Measured in-game: bind 1.27s at vanilla speed, 1.58s with the crest; a
-21-damage needle did 26 to a target on each of six fed hits and then stopped;
-fed reach 3.63 -> 3.99; the charge also lapsed by itself after ten seconds.
-The absorb has only been run with a simulated attack (`absorb` below), not yet
-against a real black-threaded enemy.
+Measured in-game: bind 1.27s at vanilla speed, 1.58s with the crest; a bind
+from six masks to nine left nine hits, which lapsed one every two seconds
+when nothing was struck; a 21-damage needle did 23 to an ordinary target on a
+fed hit, and each hit took one off the count; fed reach 3.63 -> 3.99.
 
 Every number is a config key under `Bind`, and every patch is a no-op unless
 the crest is equipped.
@@ -419,8 +425,8 @@ so editing the art only needs the generator re-run, not a rebuild.
 | `Swing / PogoDrift`, `PogoBounceDrift` | `5`, `7` | How hard the down attack pushes Hornet forward when thrown and when it bounces. |
 | `Swing / TendrilThickness`, `TendrilFps`, `TendrilReach`, `TendrilRootHeight` | | Look of the tendrils. |
 | `Swing / VoidDroplets` | `true` | The void droplets. |
-| `Bind / BindSlow`, `DrinkSilk`, `DrinkRange`, `VoidWard` | `0.25`, `0.5`, `14`, `true` | How much longer the bind takes; silk for a void attack drunk mid-bind, as a share of the spool; how near the attack must be; whether void hits lose their two-mask rule. |
-| `Bind / FedHits`, `FedTime`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `6`, `10`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: hits, seconds, bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. |
+| `Bind / BindSlow`, `BindWard`, `VoidWard` | `0.25`, `true`, `true` | How much longer the bind takes; whether a black-threaded enemy's hit mid-bind takes no masks; whether void hits lose their two-mask rule. |
+| `Bind / FedMaskTime`, `FedMaskTimeMultibinder`, `FedDamage`, `FedDamageOther`, `UnvoidedDamage`, `FedReach`, `FedHaste` | `2`, `2.7`, `0.25`, `0.10`, `0.90`, `0.10`, `0.12` | The void-fed charge: seconds a mask's void holds before letting go (and with the Multibinder), bonus against threaded enemies, bonus against everything else, the plain multiplier against un-threaded ordinary enemies, reach and swing speed. There is one hit per mask. |
 | `Swing / LongReach`, `LongReachHeight`, `LashTime`, `LashWrithe`, `ChargeFps` | `7.5`, `2.2`, `0.62`, `1`, `18` | The charged attack: how far its two tendrils reach, how tall its hitbox is, how long they are out, how much they move about, and how many times a second they change shape. |
 | `Swing / ChargeHits`, `ChargeHitDamage`, `ChargeHitGap` | `3`, `0.762`, `0.09` | The charged attack's damage: how many hits, each as a share of the needle's, and the seconds between them. Applies on next launch. |
 | `Swing / VoidDashAttack`, `DashRise`, `DashCarry`, `DashFollowWindow`, `DashRecoil`, `DashRecoilLift` | `true`, `0.5`, `40`, `0.3`, `1`, `0.25` | The crest's own sprint attack: on/off (next launch), how high against the Reaper's, how fast forward, how long the dive is on offer, and how hard she is thrown back off the enemy before it and how much height that gives her. |

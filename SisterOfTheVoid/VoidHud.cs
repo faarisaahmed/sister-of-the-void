@@ -442,8 +442,13 @@ namespace SisterOfTheVoid
                 _maskSprites.Add(face);
             }
             PlayerData pd = PlayerData.instance;
+            // void is on as many masks as there are hits left, from the left;
+            // the last of them is the one the clock is on
             int full = pd != null ? Mathf.Clamp(pd.health, 0, _masks.Count) : 0;
+            if (fed)
+                full = Mathf.Min(full, VoidState.FedHits);
             float left = VoidState.FedLeft;
+            float going = VoidState.LapseLeft;
 
             // The void is black, and so, more often than not, is what the
             // HUD lies over. The game does not outline its void to show it:
@@ -496,8 +501,11 @@ namespace SisterOfTheVoid
                 Renderer maskRenderer = face != null ? face.GetComponent<Renderer>() : null;
                 bool there = maskRenderer != null && maskRenderer.enabled;
                 bool held = fed && i < full && there && _grip != null;
-                _hold[i] = Mathf.MoveTowards(_hold[i], held ? 1f : 0f,
-                    Time.unscaledDeltaTime / (held ? 0.5f : 0.22f));
+                // the last held mask shows the clock: over the second half
+                // of its time the tendrils draw back off it, part way
+                float want = !held ? 0f : i == full - 1 ? Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(going / 0.5f)) : 1f;
+                _hold[i] = Mathf.MoveTowards(_hold[i], want,
+                    Time.unscaledDeltaTime / (want >= _hold[i] ? 0.5f : 0.22f));
                 bool show = _hold[i] > 0.01f && _grip != null && there;
                 if (r.enabled != show)
                     r.enabled = show;

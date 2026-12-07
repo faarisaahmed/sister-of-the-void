@@ -29,21 +29,53 @@ namespace SisterOfTheVoid
     /// a flat two masks (and lays void acid on her); with the crest on the
     /// flag is taken off before the game looks, so a black-threaded enemy
     /// costs her exactly what it would have un-threaded.
+    ///
+    /// And while she binds it costs her nothing. A black-threaded enemy's
+    /// hit that lands mid-bind goes through the game's whole hit as any
+    /// other does - she is knocked out of the bind, staggers, and is safe
+    /// for a moment after - with the one step that takes her masks switched
+    /// off for that call (the game's own takeNoDamage). Lost Lace and Lost
+    /// Garmond, who are void through and through, are not held off.
     /// </summary>
     [HarmonyPatch(typeof(HeroController), nameof(HeroController.TakeDamage))]
     internal static class VoidWard
     {
-        private static void Prefix(ref DamagePropertyFlags damagePropertyFlags)
+        private static readonly AccessTools.FieldRef<HeroController, bool> TakeNoDamage =
+            AccessTools.FieldRefAccess<HeroController, bool>("takeNoDamage");
+        private static bool _warding;
+
+        private static void Prefix(HeroController __instance, GameObject go, int damageAmount,
+                                   ref DamagePropertyFlags damagePropertyFlags)
         {
             try
             {
-                if (Patched.CrestEquipped && Plugin.VoidWard.Value)
+                if (!Patched.CrestEquipped || (damagePropertyFlags & DamagePropertyFlags.Void) == 0)
+                    return;
+                if (Plugin.BindWard.Value && damageAmount > 0 && __instance.cState.isBinding
+                    && !VoidState.BornOfVoid(go) && !TakeNoDamage(__instance))
+                {
+                    __instance.SetTakeNoDamage();
+                    _warding = true;
+                    VoidParticles.BindSplash(__instance);
+                    if (Plugin.LogSlashes.Value)
+                        Plugin.Log.LogInfo($"[ward] void hit from '{(go != null ? go.name : "?")}' mid-bind: no masks lost, bind broken");
+                }
+                if (Plugin.VoidWard.Value)
                     damagePropertyFlags &= ~DamagePropertyFlags.Void;
             }
             catch (Exception e)
             {
                 Plugin.Log.LogError("VoidWard: " + e);
             }
+        }
+
+        // a finalizer, so the switch is put back even if the game's hit throws
+        private static void Finalizer(HeroController __instance)
+        {
+            if (!_warding)
+                return;
+            _warding = false;
+            __instance.EndTakeNoDamage();
         }
     }
 
