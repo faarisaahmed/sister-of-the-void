@@ -54,6 +54,8 @@ namespace SisterOfTheVoid
         internal static ConfigEntry<float> ChargeReach;
         internal static ConfigEntry<float> ChargeWidth;
         internal static ConfigEntry<float> ChargeFps;
+        internal static ConfigEntry<bool> CrestLife;
+        internal static ConfigEntry<float> CrestLifeSway;
         internal static ConfigEntry<float> LashTime;
         internal static ConfigEntry<float> LashWrithe;
         internal static ConfigEntry<float> ChargeHitDamage;
@@ -88,7 +90,7 @@ namespace SisterOfTheVoid
             UnlockAllSlots = Config.Bind(
                 "Crest", "UnlockAllSlots", true,
                 "Start with every socket on the crest usable. Turn this off to begin with " +
-                "five (both red, the centre silk skill, and one each of blue and yellow) and " +
+                "three (the centre silk skill and the middle blue and yellow) and " +
                 "leave the other four locked, the way vanilla crests grow.");
 
             SkinPackId = Config.Bind(
@@ -132,6 +134,15 @@ namespace SisterOfTheVoid
                 "Visuals", "HudFrame", true,
                 "Draw the crest's own frame round the silk spool in the HUD, and the " +
                 "void on the masks while void-fed. Off shows the plain frame.");
+            CrestLife = Config.Bind(
+                "Visuals", "CrestLife", true,
+                "On the Crest screen, thin tendrils of void stand off the emblem and drift. " +
+                "Off leaves the emblem still. Takes effect the next time the inventory is built.");
+            CrestLifeSway = Config.Bind(
+                "Visuals", "CrestLifeSway", 1f,
+                new ConfigDescription(
+                    "How much those tendrils move. 0 holds them still; 1 is as built.",
+                    new AcceptableValueRange<float>(0f, 2f)));
             HudHaze = Config.Bind(
                 "Visuals", "HudHaze", 0.7f,
                 new ConfigDescription(

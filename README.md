@@ -42,21 +42,22 @@ Team Cherry.
 
 ## The crest
 
-Nine sockets: the silk skill in the eye at the centre, red at crown and tail (the
-up and down attack bindings), three blue down the left flank and three yellow down
-the right. Each is nested in a part of the creature rather than spaced on a ring.
+Seven sockets and no red ones: the Silk Skill in the ring at the centre, three
+blue down the left and three yellow down the right. Each tool sits in the curl
+of one of the emblem's tendrils, with room round it - neighbours are 1.73 world
+units apart or more, where the vanilla crests that pack theirs closest (the
+Shaman, the Architect) keep them 1.55.
 
 ```
-                 ( R )          crown, between the horns
+     (B)                 (Y)
 
-     (B)                 (Y)    shoulder coils
+   (B)     ( skill )      (Y)
 
-   (B)     ( skill )      (Y)   mantle crooks / the eye
-
-     (B)                 (Y)    hip coils
-
-                 ( R )          tail
+       (B)             (Y)
 ```
+
+A save from when the crest had nine sockets keeps its blue, yellow and skill
+tools where they were; whatever sat in the two red sockets is taken off.
 
 It plays like no vanilla crest. The crest is built from a copy of the Hunter's,
 which is where the needle's damage and Hornet's abilities come from, but
@@ -86,65 +87,33 @@ Only a crest at the bottom of an upgrade chain is ever cloned — `Instantiate` 
 of whatever the source crest upgraded from, and make that predecessor hide itself.
 
 **The art** is generated, not drawn: `tools/make_crest_art.py` renders the three
-sprites a crest needs. Vanilla crest art (measured off `atlases_assets_assets`) is
-authored at 100 pixels per world unit with a centred pivot, in pure white
-`#FFFFFF` outline over flat grey `#848484` interior detail, with the interior of
-each shape left transparent — so the generator draws to the same spec and the
-sockets land exactly on the `SlotInfo` coordinates the plugin registers.
+sprites a crest needs. Vanilla crest art (measured off the `crest` sprite atlas)
+is authored at 100 pixels per world unit with a centred pivot, in thin white
+linework (3-4 px) over flat grey `#848484` detail, transparent inside. This one
+keeps those lines and fills what they enclose with the void's black.
 
-The design is a void mask. A mandorla eye holds the silk skill socket, ringed at
-its heart and fanged above and below; a crown of horns rises off it under a second
-smaller eye; coiled tendrils swirl at the shoulders and hips; broad mantles sweep
-down each flank; barbed prongs drop from the chin. Interior spaces carry silk
-webbing — radial threads with sagging spiral threads strung between them, clipped
-to the inside of the shapes.
+The emblem is a ring of void round the Silk Skill with six tendrils thrown out
+of it. Each runs out past a tool and hooks round it, thinning to a point that
+lets go and curls away; `hook` draws one, keeping its *inner* edge on a circle
+round the tool, so the clear space is the same all the way round however thick
+the tendril is there. A spike stands off the top of the ring, one drips off the
+bottom, and drops fall from it. Corners where two tendrils meet are filled in
+(a morphological close), which is what makes them read as growing out of one
+body. One edge of everything carries the thin grey sheen the void has
+everywhere else in the mod, and behind the whole emblem is a faint pale light -
+the only way black can be seen on the inventory's dark backdrop, and how the
+game shows its own void.
 
-Everything is drawn from one primitive: a `barb`, a spike that tapers to nothing
-as it curves. `frond` sweeps barbs along a spine, `swirl` runs a spine down a
-logarithmic spiral, and `mandorla` closes two arcs into a point at each end. A
-ribbon starts with a flat end cap, so any form that floats free rather than
-growing out of another one tapers at *both* ends — otherwise its root reads as an
-edge that simply stops.
+Every run checks that each tool keeps its clear space and prints the socket
+table; `assets/crest_meta.json` records it, and `VoidCrest.Layout` has to agree.
 
-The design is drawn large and scaled down at the end, which keeps every
-proportion while landing on vanilla's size: the shipped sprite is 605 px against
-Witch's 613. Stroke weights are quoted as they should look in the *shipped*
-sprite and divided back out by `FINAL_SCALE`, so resizing the design never
-changes the line weight. Sockets scale by a slightly larger `SLOT_SCALE`, since
-the tool icons are a fixed size on screen and shrinking the crest would
-otherwise crowd them.
-
-Three things keep it from reading as a diagram rather than an emblem:
-
-- **Sockets are nested in pockets, not spaced on a ring.** Each one sits in a
-  part of the creature — the crown, a shoulder coil, the crook of a mantle, a hip
-  coil, the tail — so their distances from centre are deliberately uneven. Vanilla
-  draws no ring around a socket either: on the Reaper crest the tool icons simply
-  sit in open space.
-- **Barbs point away from the pockets.** `frond` takes an `away` point and picks
-  each barb's edge from it, so a coil's barbs are thrown outward however the
-  spiral happens to wind, instead of growing into the socket it wraps.
-- **The centre is dense.** Vanilla crests fill their middles with ornament and
-  radiate from there.
-- **Grey is veining, not an outline echo.** Tracing the outline in grey just
-  reads as the shape being filled in. Instead every spine is recorded as it is
-  drawn and restruck as a thin centre line, with the silk threads crossing it —
-  which is how the Hunter crest carries grey through its wings.
-
-Because the sockets live in negative space, their exact spots depend on the
-artwork. `solve_slots` searches the finished render for the roomiest point of
-each pocket and uses that, so the art can be retuned without hand-chasing nine
-coordinates; only the right half is searched and the result mirrored, keeping the
-layout symmetric.
-
-Two things are then checked every run, because neither is visible by eye. The
-distance from each socket to the nearest ink, since a barb can grow into a
-pocket — the in-game tool icons are about 0.38 world units in radius. And the
-sprite XOR-ed against its own mirror: flipping a spiral needs both its start
-angle and its winding reversed, and getting only one still looks like a plausible
-coil. Both are reported; `STRICT=1` makes them fail the run.
-`assets/crest_meta.json` records the solved coordinates, and `VoidCrest.Layout`
-has to agree with it.
+**It is alive.** On the Crest screen thin wisps of void stand off the emblem
+and drift (`VoidCrestLife.cs`): two rising out of the ring and one off the far
+side of each tendril, drawn behind the emblem as strips of mesh the way the
+charged attack's tendrils are, stepped twelve times a second like hand-drawn
+frames. They take the emblem's colour and fade with it, so they go when the
+game dims or hides the crest. `Visuals / CrestLife` turns them off and
+`CrestLifeSway` sets how much they move.
 
 ## The rules
 
@@ -443,7 +412,8 @@ so editing the art only needs the generator re-run, not a rebuild.
 
 | key | default | meaning |
 | --- | --- | --- |
-| `Crest / UnlockAllSlots` | `true` | Start with all nine sockets usable. Set `false` to start with five — both red, the centre skill, and one each of blue and yellow — and leave the four corner sockets locked, the way vanilla crests grow. |
+| `Crest / UnlockAllSlots` | `true` | Start with all seven sockets usable. Set `false` to start with three — the centre skill and the middle blue and yellow — and leave the four corner sockets locked, the way vanilla crests grow. |
+| `Visuals / CrestLife`, `CrestLifeSway` | `true`, `1` | The wisps of void that drift off the emblem on the Crest screen, and how much they move. |
 | `Swing / TendrilSwing` | `true` | Tendrils in place of the vanilla slash effects. |
 | `Swing / VoidPlunge` | `true` | The crest's own down attack. Off keeps the Hunter's dive. Applies on next launch. |
 | `Swing / PogoDrift`, `PogoBounceDrift` | `5`, `7` | How hard the down attack pushes Hornet forward when thrown and when it bounces. |

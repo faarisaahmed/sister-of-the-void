@@ -38,26 +38,27 @@ namespace SisterOfTheVoid
         /// artwork produced by tools/make_crest_art.py - the two files have to agree,
         /// and assets/crest_meta.json records the numbers the art was drawn with.
         ///
-        /// Red sits on the vertical axis, where it can carry the up/down attack
-        /// bindings; blue runs down the left flank and yellow the right. Each
-        /// socket is nested in a pocket the artwork makes for it - the crown, a
-        /// shoulder coil, the crook of a mantle, a hip coil, the tail - so the
-        /// distances from centre are deliberately uneven. The generator checks
-        /// every socket keeps at least 0.42 world units of clear air.
+        /// Seven sockets and no red ones: the Silk Skill in the ring at the centre,
+        /// blue down the left and yellow down the right. Each tool sits in the curl
+        /// of one of the emblem's tendrils, and neighbours are 1.73 world units or
+        /// more apart - the vanilla crests that pack theirs closest keep them 1.55.
         /// </summary>
         private static readonly SlotDef[] Layout =
         {
             //        type                 x        y      binding                   U   D   L   R  extra
-            new SlotDef(ToolItemType.Skill,   0.0000f,  0.0000f, AttackToolBinding.Neutral, 1,  5,  3,  7, false),
-            new SlotDef(ToolItemType.Red,     0.0000f,  1.8220f, AttackToolBinding.Up,     -1,  0,  2,  8, false),
-            new SlotDef(ToolItemType.Blue,   -1.5640f,  1.5140f, AttackToolBinding.Neutral, 1,  3, -1,  0, true),
-            new SlotDef(ToolItemType.Blue,   -1.3560f,  0.0600f, AttackToolBinding.Neutral, 2,  4, -1,  0, false),
-            new SlotDef(ToolItemType.Blue,   -1.1740f, -1.1800f, AttackToolBinding.Neutral, 3,  5, -1,  0, true),
-            new SlotDef(ToolItemType.Red,     0.0000f, -1.8480f, AttackToolBinding.Down,    0, -1,  4,  6, false),
-            new SlotDef(ToolItemType.Yellow,  1.1740f, -1.1800f, AttackToolBinding.Neutral, 7,  5,  0, -1, true),
-            new SlotDef(ToolItemType.Yellow,  1.3560f,  0.0600f, AttackToolBinding.Neutral, 8,  6,  0, -1, false),
-            new SlotDef(ToolItemType.Yellow,  1.5640f,  1.5140f, AttackToolBinding.Neutral, 1,  7,  0, -1, true),
+            new SlotDef(ToolItemType.Skill,   0.0000f,  0.0000f, AttackToolBinding.Neutral, 1,  3,  2,  5, false),
+            new SlotDef(ToolItemType.Blue,   -1.7200f,  1.4400f, AttackToolBinding.Neutral, -1, 2, -1,  6, true),
+            new SlotDef(ToolItemType.Blue,   -2.1900f, -0.2300f, AttackToolBinding.Neutral, 1,  3, -1,  0, false),
+            new SlotDef(ToolItemType.Blue,   -1.2600f, -1.7200f, AttackToolBinding.Neutral, 2, -1, -1,  4, true),
+            new SlotDef(ToolItemType.Yellow,  1.2600f, -1.7200f, AttackToolBinding.Neutral, 5, -1,  3, -1, true),
+            new SlotDef(ToolItemType.Yellow,  2.1900f, -0.2300f, AttackToolBinding.Neutral, 6,  4,  0, -1, false),
+            new SlotDef(ToolItemType.Yellow,  1.7200f,  1.4400f, AttackToolBinding.Neutral, -1, 5,  1, -1, true),
         };
+
+        // The layout before this one had nine sockets, with a red one at the
+        // crown (1) and one at the tail (5). A save written then keeps its blue,
+        // yellow and skill tools: these are the old indices of today's sockets.
+        private static readonly int[] FromNine = { 0, 2, 3, 4, 6, 7, 8 };
 
         private readonly struct SlotDef
         {
@@ -179,11 +180,13 @@ namespace SisterOfTheVoid
             if (data.Slots != null && data.Slots.Count == want)
                 return;
 
+            bool nine = data.Slots != null && data.Slots.Count == 9 && want == FromNine.Length;
             var slots = new List<ToolCrestsData.SlotData>(want);
             for (int i = 0; i < want; i++)
             {
-                ToolCrestsData.SlotData s = (data.Slots != null && i < data.Slots.Count)
-                    ? data.Slots[i]
+                int from = nine ? FromNine[i] : i;
+                ToolCrestsData.SlotData s = (data.Slots != null && from < data.Slots.Count)
+                    ? data.Slots[from]
                     : default;
                 s.IsUnlocked = !crest.Slots[i].IsLocked || s.IsUnlocked;
                 slots.Add(s);
