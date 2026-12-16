@@ -14,7 +14,7 @@ namespace SisterOfTheVoid
     /// Adds one crest, owned from the start, that wears the Void Hornet skin while
     /// it is equipped and leaves Hornet vanilla the rest of the time.
     /// </summary>
-    [BepInPlugin(Guid, "Sister of the Void", "0.6.0")]
+    [BepInPlugin(Guid, "Sister of the Void", "0.6.1")]
     [BepInDependency(StitchworkGuid, BepInDependency.DependencyFlags.SoftDependency)]
     public class Plugin : BaseUnityPlugin
     {
@@ -355,6 +355,31 @@ namespace SisterOfTheVoid
         private bool _voidHitArmed, _probeBinding;
         private float _probeStart;
 
+        /// <summary>
+        /// Debug only: a one-mask void hit on her. Looked up by name, because the game's
+        /// TakeDamage gained a parameter in 1.1, and a direct call compiled for one version
+        /// fails on the other (and takes every method that holds it down too).
+        /// </summary>
+        private static void DebugVoidHit(HeroController hero)
+        {
+            var m = AccessTools.Method(typeof(HeroController), "TakeDamage");
+            if (m == null) { Log.LogWarning("HeroController.TakeDamage not found."); return; }
+            var ps = m.GetParameters();
+            var args = new object[ps.Length];
+            for (int i = 0; i < ps.Length; i++)
+            {
+                var t = ps[i].ParameterType;
+                if (t == typeof(GameObject)) args[i] = hero.gameObject;
+                else if (t == typeof(GlobalEnums.CollisionSide)) args[i] = GlobalEnums.CollisionSide.top;
+                else if (t == typeof(int)) args[i] = 1;
+                else if (t == typeof(GlobalEnums.HazardType)) args[i] = GlobalEnums.HazardType.ENEMY;
+                else if (t == typeof(GlobalEnums.DamagePropertyFlags)) args[i] = GlobalEnums.DamagePropertyFlags.Void;
+                else if (ps[i].HasDefaultValue) args[i] = ps[i].DefaultValue;
+                else args[i] = t.IsValueType ? System.Activator.CreateInstance(t) : null;
+            }
+            m.Invoke(hero, args);
+        }
+
         /// <summary>Debug only: time each bind, and land an armed void hit inside one.</summary>
         private void BindProbe(HeroController hero)
         {
@@ -367,8 +392,7 @@ namespace SisterOfTheVoid
             {
                 _voidHitArmed = false;
                 int hp = hero.playerData.health, silk = hero.playerData.silk;
-                hero.TakeDamage(hero.gameObject, GlobalEnums.CollisionSide.top, 1,
-                    GlobalEnums.HazardType.ENEMY, GlobalEnums.DamagePropertyFlags.Void);
+                DebugVoidHit(hero);
                 Log.LogInfo($"[probe] void hit mid-bind: hp {hp}->{hero.playerData.health} silk {silk}->{hero.playerData.silk} stillBinding={hero.cState.isBinding}");
             }
             if (!binding && _probeBinding)
@@ -461,8 +485,7 @@ namespace SisterOfTheVoid
             else if (parts[0] == "voidhit")
             {
                 // a void attack on her, as a black-threaded enemy's would land
-                hero.TakeDamage(hero.gameObject, GlobalEnums.CollisionSide.top, 1,
-                    GlobalEnums.HazardType.ENEMY, GlobalEnums.DamagePropertyFlags.Void);
+                DebugVoidHit(hero);
             }
             else if (parts[0] == "fsm" && parts.Length > 1)
             {

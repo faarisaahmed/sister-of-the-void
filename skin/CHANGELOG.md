@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.1
+* No change to the skin.
+
 ## 0.6.0
 * Her second eye. Seen three-quarters on, Hornet's far eye runs into the edge of her mask, and about eight hundred frames had lost it: she blinked between one eye and two as she moved. Looking down both eyes join at the edge, and a few frames (three in the Drifter's Cloak float) had none at all. Every one now has the eyes the game draws.
 * The last dive. The leap into the Abyss with the flower is drawn from a different kind of sheet, which the skin did not cover, so she turned red for it. It is covered now, and the flower stays white there and in the fall that follows.

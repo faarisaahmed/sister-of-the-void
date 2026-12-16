@@ -4,6 +4,9 @@
   SisterOfTheVoid-<v>.zip     the crest: a SisterOfTheVoid folder for BepInEx/plugins
   VoidSister-skin-<v>.zip     the skin: a VoidSister folder for BepInEx/plugins
   faaris-VoidSister-<v>.zip   the skin as a Thunderstore package, for uploading there
+  faaris-Sister_of_the_Void_Crest-<v>.zip
+                              the crest as a Thunderstore package (thunderstore/ holds its
+                              manifest, icon, README and changelog)
 
     python3 tools/package.py <game folder>
 
@@ -29,6 +32,22 @@ def add_tree(z, src, prefix):
             z.write(p, os.path.join(prefix, os.path.relpath(p, src)))
 
 
+def crest_thunderstore(crest_zip, version):
+    """The crest as a Thunderstore package: the files of the crest zip under plugins/."""
+    ts = os.path.join(ROOT, "thunderstore")
+    man = json.load(open(os.path.join(ts, "manifest.json")))
+    assert man["version_number"] == version, "thunderstore/manifest.json disagrees on the version"
+    out = os.path.join(DIST, f"faaris-{man['name']}-{version}.zip")
+    with zipfile.ZipFile(crest_zip) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for f in ("manifest.json", "icon.png", "README.md", "CHANGELOG.md"):
+            z.write(os.path.join(ts, f), f)
+        for name in sorted(src.namelist()):
+            if not name.endswith("/"):
+                z.writestr("plugins/" + name, src.read(name))
+    print(out)
+    return out
+
+
 def main(game):
     os.makedirs(DIST, exist_ok=True)
     pack = os.path.join(SKIN, "VoidSister")
@@ -47,6 +66,7 @@ def main(game):
                 z.write(p, os.path.join(dest, os.path.relpath(p, src)))
         z.write(os.path.join(ROOT, "SisterOfTheVoid", "skin.txt"), dest + "/skin.txt")
     print(out)
+    crest_thunderstore(out, VERSION)
 
     # PNGs are already deflated; storing them keeps the zip quick to open.
     out = os.path.join(DIST, f"faaris-VoidSister-{VERSION}.zip")
