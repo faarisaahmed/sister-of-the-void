@@ -1,7 +1,7 @@
 {
     "name": "Sister_of_the_Void_Crest",
     "description": "An early version of a new crest for Act 3: Hornet's needle throws void tendrils, with its own moveset, bind and HUD.",
-    "version_number": "0.6.1",
+    "version_number": "0.6.2",
     "dependencies": [
         "silksong_modding-BepInExPack_Silksong-1.0.3"
     ],

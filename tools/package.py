@@ -3,10 +3,11 @@
 
   SisterOfTheVoid-<v>.zip     the crest: a SisterOfTheVoid folder for BepInEx/plugins
   VoidSister-skin-<v>.zip     the skin: a VoidSister folder for BepInEx/plugins
-  faaris-VoidSister-<v>.zip   the skin as a Thunderstore package, for uploading there
-  faaris-Sister_of_the_Void_Crest-<v>.zip
-                              the crest as a Thunderstore package (thunderstore/ holds its
-                              manifest, icon, README and changelog)
+  faarisaahmed-Sister_of_the_Void_Skin-<v>.zip
+                              the skin as a Thunderstore package (skin/ holds its manifest,
+                              icon, README and changelog)
+  faarisaahmed-Sister_of_the_Void_Crest-<v>.zip
+                              the crest as a Thunderstore package (thunderstore/ holds its)
 
     python3 tools/package.py <game folder>
 
@@ -19,6 +20,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 SKIN = os.path.join(ROOT, "skin")
 DIST = os.path.join(ROOT, "dist")
+TEAM = "faarisaahmed"   # the Thunderstore team the packages are uploaded under
 VERSION = json.load(open(os.path.join(SKIN, "manifest.json")))["version_number"]
 
 
@@ -37,7 +39,7 @@ def crest_thunderstore(crest_zip, version):
     ts = os.path.join(ROOT, "thunderstore")
     man = json.load(open(os.path.join(ts, "manifest.json")))
     assert man["version_number"] == version, "thunderstore/manifest.json disagrees on the version"
-    out = os.path.join(DIST, f"faaris-{man['name']}-{version}.zip")
+    out = os.path.join(DIST, f"{TEAM}-{man['name']}-{version}.zip")
     with zipfile.ZipFile(crest_zip) as src, zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in ("manifest.json", "icon.png", "README.md", "CHANGELOG.md"):
             z.write(os.path.join(ts, f), f)
@@ -69,7 +71,8 @@ def main(game):
     crest_thunderstore(out, VERSION)
 
     # PNGs are already deflated; storing them keeps the zip quick to open.
-    out = os.path.join(DIST, f"faaris-VoidSister-{VERSION}.zip")
+    man = json.load(open(os.path.join(SKIN, "manifest.json")))
+    out = os.path.join(DIST, f"{TEAM}-{man['name']}-{VERSION}.zip")
     with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as z:
         for f in ("manifest.json", "icon.png", "README.md", "CHANGELOG.md"):
             z.write(os.path.join(SKIN, f), f)

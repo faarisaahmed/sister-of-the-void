@@ -15,7 +15,12 @@ skin modelled on Lost Lace.
 
 ## Installing
 
-Needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The Releases page has
+Both are on Thunderstore, for a mod manager:
+[Sister of the Void Crest](https://thunderstore.io/c/hollow-knight-silksong/p/faarisaahmed/Sister_of_the_Void_Crest/)
+and
+[Sister of the Void Skin](https://thunderstore.io/c/hollow-knight-silksong/p/faarisaahmed/Sister_of_the_Void_Skin/).
+
+By hand: needs [BepInEx 5](https://github.com/BepInEx/BepInEx). The Releases page has
 two downloads. Unzip each and drop the folder inside into `BepInEx/plugins/`.
 
 | download | folder | needs |

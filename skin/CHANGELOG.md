@@ -1,5 +1,8 @@
 # Changelog
 
+## 0.6.2
+* No change to the skin. First release on Thunderstore, as Sister of the Void Skin.
+
 ## 0.6.1
 * No change to the skin.
 

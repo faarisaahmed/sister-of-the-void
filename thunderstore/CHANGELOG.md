@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2
+
+No change to the crest itself. A new cover picture, and a page that explains
+how the crest plays.
+
 ## 0.6.1
 
 First release on Thunderstore. An early version: the crest, its moveset, bind,
