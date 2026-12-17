@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.3
+
+No change to the crest itself. New cover art.
+
 ## 0.6.2
 
 No change to the crest itself. A new cover picture, and a page that explains
